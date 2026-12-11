@@ -16,10 +16,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -33,14 +33,19 @@ jobs:
           yes | "$SDK_MGR" --licenses > /dev/null 2>&1 || true
           "$SDK_MGR" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Install client dependencies & build Render bundle
+      - name: Install client dependencies
+        working-directory: client
+        run: npm install --no-audit --no-fund
+
+      - name: Build Render web bundle
         working-directory: client
         env:
           VITE_API_URL: https://plant-app-youo.onrender.com/api
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
-          npx cap sync android
+        run: npm run build
+
+      - name: Sync Capacitor Android
+        working-directory: client
+        run: npx cap sync android
 
       - name: Build Debug APK
         working-directory: client/android
