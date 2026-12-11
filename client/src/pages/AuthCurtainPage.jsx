@@ -6,6 +6,7 @@ import { useStore } from '../context/StoreContext';
 import { usePageTransition } from '../context/PageTransitionContext';
 import api from '../services/api';
 import { FloatingLeavesLayer } from '../components/animations/BotanicalOverlayAnimations';
+import GreenBuddyLogo from '../components/brand/GreenBuddyLogo';
 
 export default function AuthCurtainPage() {
   const [searchParams] = useSearchParams();
@@ -229,9 +230,7 @@ export default function AuthCurtainPage() {
           className="mx-auto mt-8 w-full max-w-md rounded-[30px] border border-emerald-200/80 bg-white p-7 sm:p-9 shadow-xl shadow-emerald-950/5"
         >
           <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest text-white">
-              <Leaf className="h-5 w-5 text-softMint" />
-            </div>
+            <GreenBuddyLogo className="h-11 w-11 shrink-0 shadow-sm" />
             <div>
               <h1 className="font-display text-2xl font-bold text-forest">
                 {mode === 'login'
@@ -506,6 +505,18 @@ export default function AuthCurtainPage() {
               </motion.form>
             )}
           </AnimatePresence>
+
+          <p className="mt-5 text-center text-[11px] text-slate-500">
+            By continuing, you agree to GreenBuddy&apos;s{' '}
+            <button
+              type="button"
+              onClick={() => navigateWithTransition('/privacy-policy', 'homeToShop')}
+              className="font-bold text-leaf underline hover:text-forest"
+            >
+              Privacy Policy
+            </button>
+            .
+          </p>
         </motion.div>
       </div>
     </div>

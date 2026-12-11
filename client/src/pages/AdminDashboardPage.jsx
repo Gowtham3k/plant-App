@@ -23,6 +23,7 @@ import {
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
 import { usePageTransition } from '../context/PageTransitionContext';
+import GreenBuddyLogo from '../components/brand/GreenBuddyLogo';
 
 const GREENHOUSE_BAYS = [
   { id: 'tropical', name: 'Bay A · Tropical Mist', temp: '25.2°C', humidity: 74, light: 'Filtered Canopy', color: '#34D399' },
@@ -325,11 +326,8 @@ export default function AdminDashboardPage() {
       <header className="sticky top-0 z-30 border-b border-amber-400/20 bg-[#0B1D15]/90 backdrop-blur-lg">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <motion.div
-              whileHover={{ rotate: 12, scale: 1.06 }}
-              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-400/15 border border-amber-300/40 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.18)]"
-            >
-              <LayoutDashboard className="h-5 w-5" />
+            <motion.div whileHover={{ rotate: 10, scale: 1.06 }}>
+              <GreenBuddyLogo variant="dark" className="h-10 w-10 shadow-[0_0_20px_rgba(251,191,36,0.18)]" />
             </motion.div>
             <div>
               <div className="flex items-center gap-2">

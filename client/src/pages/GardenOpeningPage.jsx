@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import gsap from 'gsap';
-import { ArrowRight, Leaf, LogIn, UserPlus, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, LogIn, UserPlus, Volume2, VolumeX } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { usePageTransition } from '../context/PageTransitionContext';
+import GreenBuddyLogo from '../components/brand/GreenBuddyLogo';
 import {
   ScrambleDecodeHeading,
   WebGLFoundationRootsStage,
@@ -248,8 +249,8 @@ export default function GardenOpeningPage() {
           transition={{ duration: 0.85, ease: 'easeOut' }}
           className="max-w-xl rounded-[32px] border border-white/30 bg-black/40 p-8 sm:p-11 shadow-2xl backdrop-blur-md"
         >
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-forest/90 border border-softMint/40">
-            <Leaf className="h-6 w-6 text-softMint" />
+          <div className="mx-auto mb-4 flex justify-center">
+            <GreenBuddyLogo className="h-14 w-14 shadow-xl" />
           </div>
 
           <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-mint/90">
@@ -303,6 +304,15 @@ export default function GardenOpeningPage() {
             >
               <UserPlus className="h-3.5 w-3.5" />
               Create Account
+            </button>
+          </div>
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => navigateWithTransition('/privacy-policy', 'homeToShop')}
+              className="text-[11px] text-mint/75 underline hover:text-white transition"
+            >
+              Privacy Policy
             </button>
           </div>
         </motion.div>

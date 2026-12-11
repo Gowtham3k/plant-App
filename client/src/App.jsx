@@ -25,6 +25,7 @@ const AccountPage = lazy(() => import('./pages/AccountPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 
 function FastFallback() {
   return (
@@ -72,6 +73,7 @@ function AppRoutes() {
           <Routes>
             <Route path="/" element={<GardenOpeningPage />} />
             <Route path="/auth" element={<AuthCurtainPage />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route
               path="/admin"
               element={

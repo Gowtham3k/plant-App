@@ -385,6 +385,13 @@ export default function AccountPage() {
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => navigate('/privacy-policy')}
+          className="inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-4 py-2 text-xs font-bold text-forest hover:bg-mint transition"
+        >
+          Privacy Policy
+        </button>
       </div>
 
       {tab === 'profile' && (

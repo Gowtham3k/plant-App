@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { TransitionLink, usePageTransition } from '../../context/PageTransitionContext';
+import GreenBuddyLogo from '../brand/GreenBuddyLogo';
 
 const CONSERVATORY_MOODS = [
   { id: 'dawn', label: 'Dawn Mist', short: 'Dawn', icon: Sunrise },
@@ -74,11 +75,8 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 border-b border-emerald-100/80 bg-cream/85 backdrop-blur-lg">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
         <TransitionLink to="/shop" transition="portal" className="flex items-center gap-2.5 group">
-          <motion.div
-            whileHover={{ rotate: 12, scale: 1.06 }}
-            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-forest text-white shadow-sm"
-          >
-            <Leaf className="h-5 w-5 text-softMint" />
+          <motion.div whileHover={{ rotate: 8, scale: 1.06 }}>
+            <GreenBuddyLogo className="h-10 w-10 shadow-sm" />
           </motion.div>
           <div>
             <span className="font-display text-xl font-bold tracking-tight text-forest">
