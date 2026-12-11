@@ -1,0 +1,167 @@
+const User = require('../models/User');
+const Product = require('../models/Product');
+const Category = require('../models/Category');
+const Order = require('../models/Order');
+const Notification = require('../models/Notification');
+const ApiError = require('../utils/ApiError');
+const asyncHandler = require('../utils/asyncHandler');
+
+const getDashboard = asyncHandler(async (_req, res) => {
+  const [totalCustomers, totalProducts, totalOrders, lowStockCount, revenueAgg, recentOrders, ordersByStatus] =
+    await Promise.all([
+      User.countDocuments({ role: 'customer' }),
+      Product.countDocuments(),
+      Order.countDocuments(),
+      Product.countDocuments({ stock: { $lte: 5 } }),
+      Order.aggregate([
+        { $match: { orderStatus: { $ne: 'Cancelled' } } },
+        { $group: { _id: null, totalRevenue: { $sum: '$totalAmount' } } },
+      ]),
+      Order.find().populate('userId', 'name email').sort({ createdAt: -1 }).limit(6),
+      Order.aggregate([{ $group: { _id: '$orderStatus', count: { $sum: 1 } } }]),
+    ]);
+
+  const totalRevenue = revenueAgg[0]?.totalRevenue || 0;
+
+  // 6-month revenue & orders chart
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+  sixMonthsAgo.setDate(1);
+  sixMonthsAgo.setHours(0, 0, 0, 0);
+
+  const monthlyAgg = await Order.aggregate([
+    { $match: { createdAt: { $gte: sixMonthsAgo }, orderStatus: { $ne: 'Cancelled' } } },
+    {
+      $group: {
+        _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
+        revenue: { $sum: '$totalAmount' },
+        orders: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const salesSeries = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const hit = monthlyAgg.find((x) => x._id.year === y && x._id.month === m);
+    salesSeries.push({
+      month: `${months[m - 1]} ${String(y).slice(-2)}`,
+      revenue: hit ? hit.revenue : 0,
+      orders: hit ? hit.orders : 0,
+    });
+  }
+
+  const categoryStock = await Product.aggregate([
+    { $group: { _id: '$category', count: { $sum: 1 }, stock: { $sum: '$stock' } } },
+    { $sort: { count: -1 } },
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      totals: {
+        customers: totalCustomers,
+        products: totalProducts,
+        orders: totalOrders,
+        revenue: totalRevenue,
+        lowStockCount,
+        categories: await Category.countDocuments(),
+      },
+      salesSeries,
+      ordersByStatus: ordersByStatus.map((s) => ({ status: s._id, count: s.count })),
+      categoryStock: categoryStock.map((c) => ({ category: c._id, count: c.count, stock: c.stock })),
+      recentOrders,
+    },
+  });
+});
+
+const getOrders = asyncHandler(async (req, res) => {
+  const filter = {};
+  if (req.query.status && req.query.status !== 'All') {
+    filter.orderStatus = req.query.status;
+  }
+  const orders = await Order.find(filter)
+    .populate('userId', 'name email phone')
+    .populate('paymentId', 'transactionRef status method')
+    .sort({ createdAt: -1 });
+  res.json({ success: true, data: orders });
+});
+
+const updateOrderStatus = asyncHandler(async (req, res) => {
+  const { orderStatus, note } = req.body;
+  const valid = ['Placed', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+  if (!valid.includes(orderStatus)) {
+    throw new ApiError(400, 'Invalid order status.');
+  }
+
+  const order = await Order.findById(req.params.id);
+  if (!order) throw new ApiError(404, 'Order not found.');
+
+  order.orderStatus = orderStatus;
+  if (orderStatus === 'Delivered' && order.paymentMethod === 'COD') {
+    order.paymentStatus = 'paid';
+  }
+  order.statusHistory.push({
+    status: orderStatus,
+    note: note || `Order status updated to ${orderStatus}.`,
+  });
+  await order.save();
+
+  await Notification.create({
+    userId: order.userId,
+    title: `Order ${order.orderNumber} ${orderStatus}`,
+    message: note || `Your order status is now ${orderStatus}.`,
+    type: 'order',
+  });
+
+  res.json({ success: true, message: 'Order status updated.', data: order });
+});
+
+const getCustomers = asyncHandler(async (req, res) => {
+  const filter = {};
+  if (req.query.search) {
+    const regex = { $regex: String(req.query.search).trim(), $options: 'i' };
+    filter.$or = [{ name: regex }, { email: regex }];
+  }
+  const users = await User.find(filter).sort({ createdAt: -1 });
+  const orderStats = await Order.aggregate([
+    { $group: { _id: '$userId', orders: { $sum: 1 }, spent: { $sum: '$totalAmount' } } },
+  ]);
+  const statMap = new Map(orderStats.map((s) => [String(s._id), s]));
+
+  const data = users.map((u) => {
+    const st = statMap.get(String(u._id));
+    return { ...u.toJSON(), orderCount: st?.orders || 0, totalSpent: st?.spent || 0 };
+  });
+  res.json({ success: true, data });
+});
+
+const getSalesReport = asyncHandler(async (_req, res) => {
+  const topProducts = await Order.aggregate([
+    { $match: { orderStatus: { $ne: 'Cancelled' } } },
+    { $unwind: '$items' },
+    {
+      $group: {
+        _id: '$items.name',
+        unitsSold: { $sum: '$items.quantity' },
+        revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } },
+      },
+    },
+    { $sort: { revenue: -1 } },
+    { $limit: 10 },
+  ]);
+
+  res.json({ success: true, data: { topProducts } });
+});
+
+module.exports = {
+  getDashboard,
+  getOrders,
+  updateOrderStatus,
+  getCustomers,
+  getSalesReport,
+};
