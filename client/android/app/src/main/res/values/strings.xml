@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GreenBuddy</string>
+    <string name="title_activity_main">GreenBuddy</string>
+    <string name="package_name">com.greenbuddy.store</string>
+    <string name="custom_url_scheme">com.greenbuddy.store</string>
+</resources>

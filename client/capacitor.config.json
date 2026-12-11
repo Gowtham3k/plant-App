@@ -1,0 +1,8 @@
+{
+  "appId": "com.greenbuddy.store",
+  "appName": "GreenBuddy",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
