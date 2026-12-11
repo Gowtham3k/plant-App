@@ -38,7 +38,7 @@ jobs:
         env:
           VITE_API_URL: https://plant-app-youo.onrender.com/api
         run: |
-          npm ci
+          npm install --no-audit --no-fund
           npm run build
           npx cap sync android
 
