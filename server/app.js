@@ -18,13 +18,26 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 
+const MOBILE_APP_ORIGINS = [
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+  'ionic://localhost',
+];
+
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(helmet());
 app.use(
   cors({
     origin(origin, cb) {
-      if (!origin || env.nodeEnv === 'development' || env.corsOrigins.includes(origin)) {
+      if (
+        !origin ||
+        env.nodeEnv === 'development' ||
+        env.corsOrigins.includes(origin) ||
+        MOBILE_APP_ORIGINS.includes(origin)
+      ) {
         return cb(null, true);
       }
       return cb(new Error('Not allowed by CORS'));
