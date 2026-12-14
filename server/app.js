@@ -142,6 +142,55 @@ app.get('/privacy-policy', (_req, res) => {
 </html>`);
 });
 
+app.get('/delete-account', (_req, res) => {
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account - GreenBuddy Store</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f6f9f4; color: #1e293b; margin: 0; padding: 32px 16px; line-height: 1.6; }
+    .card { max-width: 720px; margin: 0 auto; background: #ffffff; border: 1px solid #d1fae5; border-radius: 20px; padding: 32px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
+    .badge { display: inline-block; background: #fee2e2; color: #991b1b; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em; }
+    h1 { color: #064e3b; margin: 12px 0 6px; font-size: 28px; }
+    .meta { font-size: 13px; color: #64748b; margin-bottom: 18px; }
+    .section { background: #f8faf8; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 20px; margin-top: 14px; }
+    .section h2 { color: #064e3b; font-size: 16px; margin: 0 0 8px; }
+    .section p, .section li { margin: 0; font-size: 14px; color: #475569; }
+    ol, ul { margin: 6px 0 0; padding-left: 20px; }
+    li + li { margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">Account &amp; Data Deletion</span>
+    <h1>Delete Your GreenBuddy Account</h1>
+    <p class="meta">App: GreenBuddy Botanical Store (com.greenbuddy.store)</p>
+    <p>You can permanently delete your GreenBuddy account and associated personal data directly inside the app or by contacting our support team.</p>
+
+    <section class="section">
+      <h2>How to Request Account Deletion</h2>
+      <ol>
+        <li>Open the <strong>GreenBuddy</strong> app and sign in to your account.</li>
+        <li>Go to the <strong>Account</strong> page and open the <strong>Delete Account</strong> tab.</li>
+        <li>Enter your current password to confirm and tap <strong>Delete Account</strong>.</li>
+        <li>Alternatively, email <a href="mailto:support@greenbuddystore.com">support@greenbuddystore.com</a> from your registered email address with the subject <strong>Account Deletion Request</strong>.</li>
+      </ol>
+    </section>
+
+    <section class="section">
+      <h2>Data Deleted vs. Data Retained</h2>
+      <ul>
+        <li><strong>Deleted immediately:</strong> Your account profile (name, email, phone number), saved shipping addresses, cart items, wishlist, and authentication credentials.</li>
+        <li><strong>Retention period:</strong> Completed order/transaction records required for legal, tax, or accounting compliance may be retained in anonymized or restricted form for up to 90 days before permanent purge.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>`);
+});
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 
