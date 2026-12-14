@@ -83,6 +83,65 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/contact', contactRoutes);
 
+app.get('/privacy-policy', (_req, res) => {
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy - GreenBuddy Store</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f6f9f4; color: #1e293b; margin: 0; padding: 32px 16px; line-height: 1.6; }
+    .card { max-width: 780px; margin: 0 auto; background: #ffffff; border: 1px solid #d1fae5; border-radius: 20px; padding: 32px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
+    .badge { display: inline-block; background: #d1fae5; color: #065f46; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em; }
+    h1 { color: #064e3b; margin: 12px 0 4px; font-size: 28px; }
+    .meta { font-size: 13px; color: #64748b; margin-bottom: 16px; }
+    .section { background: #f8faf8; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 20px; margin-top: 14px; }
+    .section h2 { color: #064e3b; font-size: 16px; margin: 0 0 6px; }
+    .section p { margin: 0; font-size: 14px; color: #475569; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">Privacy &amp; Data Transparency</span>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Last updated: December 2026 &bull; Applies to GreenBuddy Web &amp; Android App (com.greenbuddy.store)</p>
+    <p>GreenBuddy (&ldquo;Bring Nature Home.&rdquo;) respects your privacy. This policy explains clearly what personal data we collect, how we safeguard it, and how you control your account.</p>
+
+    <section class="section">
+      <h2>1. Information We Collect</h2>
+      <p>When you register or place a plant order on GreenBuddy, we collect only what is required to deliver and manage your order: your full name, email address, phone number, shipping addresses, wishlist selections, cart items, and order history.</p>
+    </section>
+
+    <section class="section">
+      <h2>2. Security, Encryption &amp; Storage</h2>
+      <p>Account passwords are never stored in plain text &mdash; every password is hashed with bcrypt before persistence in MongoDB Atlas. Authenticated sessions use signed JSON Web Tokens (JWT) transmitted over HTTPS.</p>
+    </section>
+
+    <section class="section">
+      <h2>3. Third-Party Infrastructure &amp; Payments</h2>
+      <p>Our backend API runs securely via HTTPS, botanical imagery is hosted cleanly via Cloudinary/CDN, and online payments verify gateway confirmations before marking orders confirmed. GreenBuddy never sells or rents customer data to advertisers.</p>
+    </section>
+
+    <section class="section">
+      <h2>4. Android App Permissions</h2>
+      <p>The GreenBuddy Android app requests only standard network access (INTERNET) to load plant catalogs, authenticate your account, and track deliveries. It does not read contacts, SMS messages, call logs, or background GPS location.</p>
+    </section>
+
+    <section class="section">
+      <h2>5. Your Control &amp; Account Deletion</h2>
+      <p>You may update your profile or delivery addresses anytime inside your Sanctuary Account page, or permanently delete your account and personal records using the Delete Account tab after confirming your password.</p>
+    </section>
+
+    <section class="section">
+      <h2>6. Contact &amp; Policy Updates</h2>
+      <p>If you have questions regarding how GreenBuddy handles privacy or want data removal assistance, reach out through our nursery support page or email support@greenbuddystore.com.</p>
+    </section>
+  </main>
+</body>
+</html>`);
+});
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 
