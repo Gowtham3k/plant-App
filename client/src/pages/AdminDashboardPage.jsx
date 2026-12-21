@@ -9,6 +9,10 @@ import {
   LogOut,
   Plus,
   Trash2,
+  Pencil,
+  Upload,
+  Check,
+  X,
   ShieldAlert,
   TrendingUp,
   AlertTriangle,
@@ -19,6 +23,9 @@ import {
   RefreshCw,
   Sun,
   Activity,
+  Download,
+  Star,
+  Mail,
 } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
@@ -71,6 +78,7 @@ const TABS = [
   { id: 'inventory', label: 'Plant Inventory', icon: Sprout },
   { id: 'categories', label: 'Categories', icon: Layers },
   { id: 'customers', label: 'Customers', icon: Users },
+  { id: 'enquiries', label: 'Enquiries', icon: Mail },
 ];
 
 export default function AdminDashboardPage() {
@@ -86,6 +94,7 @@ export default function AdminDashboardPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [enquiries, setEnquiries] = useState([]);
   const [custSearch, setCustSearch] = useState('');
   const [activeBay, setActiveBay] = useState(GREENHOUSE_BAYS[0]);
   const [syncing, setSyncing] = useState(false);
@@ -105,6 +114,67 @@ export default function AdminDashboardPage() {
   });
 
   const [newCat, setNewCat] = useState({ name: '', description: '', image: '' });
+  const [editingCatId, setEditingCatId] = useState(null);
+  const [editCat, setEditCat] = useState({ name: '', description: '', image: '' });
+  const [savingCat, setSavingCat] = useState(false);
+
+  const [editingPlantId, setEditingPlantId] = useState(null);
+  const [editPlant, setEditPlant] = useState({
+    name: '',
+    category: 'Indoor Plants',
+    environment: 'indoor',
+    price: '',
+    originalPrice: '',
+    stock: '20',
+    description: '',
+    images: [],
+    featured: false,
+  });
+  const [savingPlant, setSavingPlant] = useState(false);
+
+  const readCompressedImageFile = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSize = 720;
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error('Failed to read file.'));
+      reader.readAsDataURL(file);
+    });
+
+  const handleCategoryFilePick = async (e, targetSetter) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readCompressedImageFile(file);
+      targetSetter((prev) => ({ ...prev, image: dataUrl }));
+    } catch (err) {
+      showToast(err.message || 'Could not load image.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const loadAllAdminData = useCallback(async () => {
     if (!user || user.role !== 'admin') {
@@ -113,18 +183,20 @@ export default function AdminDashboardPage() {
     }
     setLoading(true);
     try {
-      const [dashRes, ordRes, prodRes, catRes, custRes] = await Promise.all([
+      const [dashRes, ordRes, prodRes, catRes, custRes, enqRes] = await Promise.all([
         api.get('/admin/dashboard'),
         api.get('/admin/orders', { params: orderFilter !== 'All' ? { status: orderFilter } : {} }),
         api.get('/products', { params: { limit: 48 } }),
         api.get('/categories'),
         api.get('/admin/customers', { params: custSearch ? { search: custSearch } : {} }),
+        api.get('/admin/enquiries'),
       ]);
       setDashboard(dashRes.data.data);
       setOrders(ordRes.data.data || []);
       setProducts(prodRes.data.data || []);
       setCategories(catRes.data.data || []);
       setCustomers(custRes.data.data || []);
+      setEnquiries(enqRes.data.data || []);
     } catch (err) {
       showToast(err.message || 'Unable to load admin console data.', 'error');
     } finally {
@@ -197,17 +269,45 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handlePlantFilePick = async (e, targetSetter, isEdit = false) => {
+    const files = Array.from(e.target.files || []).slice(0, 4);
+    if (files.length === 0) return;
+    try {
+      const urls = await Promise.all(files.map((f) => readCompressedImageFile(f)));
+      if (isEdit) {
+        targetSetter((prev) => ({
+          ...prev,
+          images: [...(prev.images || []), ...urls].slice(0, 4),
+        }));
+      } else {
+        targetSetter((prev) => ({
+          ...prev,
+          images: prev.images
+            ? [...prev.images.split(',').map((s) => s.trim()).filter(Boolean), ...urls]
+                .slice(0, 4)
+                .join(',')
+            : urls.join(','),
+        }));
+      }
+    } catch (err) {
+      showToast(err.message || 'Could not load image.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const handleCreatePlant = async (e) => {
     e.preventDefault();
     try {
+      const imgList = newPlant.images
+        ? newPlant.images.split(/,(?=https?:|data:)/).map((s) => s.trim()).filter(Boolean)
+        : ['https://images.unsplash.com/photo-1545241047-6083a3684587?auto=format&fit=crop&w=900&q=80'];
       await api.post('/products', {
         ...newPlant,
         price: Number(newPlant.price),
         originalPrice: Number(newPlant.originalPrice || newPlant.price),
         stock: Number(newPlant.stock || 15),
-        images: newPlant.images
-          ? newPlant.images.split(',').map((s) => s.trim()).filter(Boolean)
-          : ['https://images.unsplash.com/photo-1545241047-6083a3684587?auto=format&fit=crop&w=900&q=80'],
+        images: imgList,
       });
       showToast('New plant added to nursery catalog.');
       setShowAddPlant(false);
@@ -227,6 +327,90 @@ export default function AdminDashboardPage() {
     } catch (err) {
       showToast(err.message || 'Unable to add plant.', 'error');
     }
+  };
+
+  const startEditPlant = (prod) => {
+    setEditingPlantId(prod._id);
+    setEditPlant({
+      name: prod.name || '',
+      category: prod.category || categories[0]?.name || 'Indoor Plants',
+      environment: prod.environment || 'indoor',
+      price: String(prod.price ?? ''),
+      originalPrice: String(prod.originalPrice ?? prod.price ?? ''),
+      stock: String(prod.stock ?? 0),
+      description: prod.description || '',
+      images: Array.isArray(prod.images) ? prod.images : [],
+      featured: Boolean(prod.featured),
+    });
+  };
+
+  const handleUpdatePlant = async (e, id) => {
+    e.preventDefault();
+    setSavingPlant(true);
+    try {
+      await api.put(`/products/${id}`, {
+        name: editPlant.name.trim(),
+        category: editPlant.category,
+        environment: editPlant.environment,
+        price: Number(editPlant.price),
+        originalPrice: Number(editPlant.originalPrice || editPlant.price),
+        stock: Number(editPlant.stock || 0),
+        description: editPlant.description.trim(),
+        featured: Boolean(editPlant.featured),
+        images: editPlant.images?.length ? editPlant.images : undefined,
+      });
+      showToast('Plant updated.');
+      setEditingPlantId(null);
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to update plant.', 'error');
+    } finally {
+      setSavingPlant(false);
+    }
+  };
+
+  const handleToggleFeatured = async (prod) => {
+    try {
+      await api.put(`/products/${prod._id}`, { featured: !prod.featured });
+      showToast(`${prod.name} ${!prod.featured ? 'marked Featured' : 'removed from Featured'}.`);
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to update featured status.', 'error');
+    }
+  };
+
+  const handleEnquiryStatus = async (enq) => {
+    const nextStatus = enq.status === 'resolved' ? 'new' : 'resolved';
+    try {
+      await api.put(`/admin/enquiries/${enq._id}`, { status: nextStatus });
+      showToast(`Enquiry marked ${nextStatus}.`);
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to update enquiry.', 'error');
+    }
+  };
+
+  const handleDeleteEnquiry = async (id) => {
+    if (!window.confirm('Delete this enquiry message?')) return;
+    try {
+      await api.delete(`/admin/enquiries/${id}`);
+      showToast('Enquiry deleted.');
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to delete enquiry.', 'error');
+    }
+  };
+
+  const exportCsv = (filename, headers, rows) => {
+    const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleQuickStockAdjust = async (prod, delta) => {
@@ -253,12 +437,13 @@ export default function AdminDashboardPage() {
 
   const handleCreateCategory = async (e) => {
     e.preventDefault();
+    setSavingCat(true);
     try {
       await api.post('/categories', {
-        name: newCat.name,
-        description: newCat.description,
+        name: newCat.name.trim(),
+        description: newCat.description.trim(),
         image:
-          newCat.image ||
+          newCat.image.trim() ||
           'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=700&q=80',
       });
       showToast('Category added.');
@@ -266,6 +451,36 @@ export default function AdminDashboardPage() {
       loadAllAdminData();
     } catch (err) {
       showToast(err.message || 'Failed to add category.', 'error');
+    } finally {
+      setSavingCat(false);
+    }
+  };
+
+  const startEditCategory = (cat) => {
+    setEditingCatId(cat._id);
+    setEditCat({
+      name: cat.name || '',
+      description: cat.description || '',
+      image: cat.image || '',
+    });
+  };
+
+  const handleUpdateCategory = async (e, id) => {
+    e.preventDefault();
+    setSavingCat(true);
+    try {
+      await api.put(`/categories/${id}`, {
+        name: editCat.name.trim(),
+        description: editCat.description.trim(),
+        image: editCat.image.trim(),
+      });
+      showToast('Category updated.');
+      setEditingCatId(null);
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Update category failed.', 'error');
+    } finally {
+      setSavingCat(false);
     }
   };
 
@@ -273,6 +488,7 @@ export default function AdminDashboardPage() {
     if (!window.confirm(`Delete category "${name}"?`)) return;
     try {
       await api.delete(`/categories/${id}`);
+      if (editingCatId === id) setEditingCatId(null);
       showToast('Category deleted.');
       loadAllAdminData();
     } catch (err) {
@@ -739,7 +955,28 @@ export default function AdminDashboardPage() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-2xl font-bold text-white">Order Fulfillment</h2>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        'greenbuddy-orders.csv',
+                        ['Order Number', 'Customer', 'Email', 'Total', 'Payment', 'Status', 'Date'],
+                        orders.map((o) => [
+                          o.orderNumber,
+                          o.userId?.name,
+                          o.userId?.email,
+                          o.totalAmount,
+                          `${o.paymentMethod} (${o.paymentStatus})`,
+                          o.orderStatus,
+                          new Date(o.createdAt).toLocaleDateString(),
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-[#0B1D15] px-3 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-950"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Export CSV
+                  </button>
                   {['All', ...ORDER_STATUSES].map((st) => (
                     <button
                       key={st}
@@ -812,14 +1049,36 @@ export default function AdminDashboardPage() {
                 <h2 className="font-display text-2xl font-bold text-white">
                   Plant Inventory ({products.length} SKUs)
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowAddPlant((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-[#07130E] hover:bg-amber-300 transition"
-                >
-                  <Plus className="h-4 w-4" />
-                  {showAddPlant ? 'Close Form' : 'Add New Plant'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        'greenbuddy-inventory.csv',
+                        ['Name', 'Category', 'Environment', 'Price', 'Stock', 'Featured'],
+                        products.map((p) => [
+                          p.name,
+                          p.category,
+                          p.environment,
+                          p.price,
+                          p.stock,
+                          p.featured ? 'Yes' : 'No',
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-[#0B1D15] px-3.5 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-950"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPlant((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-[#07130E] hover:bg-amber-300 transition"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {showAddPlant ? 'Close Form' : 'Add New Plant'}
+                  </button>
+                </div>
               </div>
 
               {showAddPlant && (
@@ -863,12 +1122,31 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setNewPlant({ ...newPlant, stock: e.target.value })}
                     className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
                   />
-                  <input
-                    placeholder="Image URL (optional Unsplash link)"
-                    value={newPlant.images}
-                    onChange={(e) => setNewPlant({ ...newPlant, images: e.target.value })}
-                    className="sm:col-span-2 rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
-                  />
+                  <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+                    {newPlant.images &&
+                      newPlant.images
+                        .split(/,(?=https?:|data:)/)
+                        .filter(Boolean)
+                        .map((src, i) => (
+                          <img
+                            key={i}
+                            src={src}
+                            alt="Preview"
+                            className="h-10 w-10 rounded-lg object-cover border border-emerald-400/30 shrink-0"
+                          />
+                        ))}
+                    <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-400/40 bg-[#07130E] px-3 py-2 font-semibold text-emerald-200 hover:bg-emerald-950/60 transition">
+                      <Upload className="h-4 w-4" />
+                      <span>Upload Plant Images (up to 4)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => handlePlantFilePick(e, setNewPlant, false)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                   <textarea
                     required
                     rows={2}
@@ -887,59 +1165,210 @@ export default function AdminDashboardPage() {
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
-                {products.map((prod) => (
-                  <div
-                    key={prod._id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-[#0B1D15] p-3.5 text-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={prod.images?.[0]}
-                        alt={prod.name}
-                        className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-white">{prod.name}</p>
-                        <p className="text-[11px] text-emerald-200/65">
-                          {prod.category} • ₹{prod.price}
-                        </p>
-                        <p
-                          className={`mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold ${
-                            prod.stock <= 5 ? 'text-rose-300' : 'text-emerald-300'
-                          }`}
-                        >
-                          {prod.stock <= 5 && <AlertTriangle className="h-3 w-3" />}
-                          Stock: {prod.stock}
-                        </p>
-                      </div>
-                    </div>
+                {products.map((prod) => {
+                  const isEditing = editingPlantId === prod._id;
+                  return (
+                    <div
+                      key={prod._id}
+                      className="rounded-2xl border border-emerald-400/15 bg-[#0B1D15] p-3.5 text-xs"
+                    >
+                      {isEditing ? (
+                        <form onSubmit={(e) => handleUpdatePlant(e, prod._id)} className="space-y-2.5">
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              required
+                              placeholder="Plant Name"
+                              value={editPlant.name}
+                              onChange={(e) => setEditPlant({ ...editPlant, name: e.target.value })}
+                              className="col-span-2 rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                            />
+                            <select
+                              value={editPlant.category}
+                              onChange={(e) => setEditPlant({ ...editPlant, category: e.target.value })}
+                              className="rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                            >
+                              {categories.map((c) => (
+                                <option key={c._id} value={c.name}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              value={editPlant.environment}
+                              onChange={(e) =>
+                                setEditPlant({ ...editPlant, environment: e.target.value })
+                              }
+                              className="rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                            >
+                              <option value="indoor">Indoor</option>
+                              <option value="outdoor">Outdoor</option>
+                              <option value="both">Both</option>
+                            </select>
+                            <input
+                              required
+                              type="number"
+                              min="0"
+                              placeholder="Price (₹)"
+                              value={editPlant.price}
+                              onChange={(e) => setEditPlant({ ...editPlant, price: e.target.value })}
+                              className="rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                            />
+                            <input
+                              required
+                              type="number"
+                              min="0"
+                              placeholder="Stock"
+                              value={editPlant.stock}
+                              onChange={(e) => setEditPlant({ ...editPlant, stock: e.target.value })}
+                              className="rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                            />
+                          </div>
+                          <textarea
+                            rows={2}
+                            required
+                            placeholder="Description"
+                            value={editPlant.description}
+                            onChange={(e) =>
+                              setEditPlant({ ...editPlant, description: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                          />
+                          <div className="flex flex-wrap items-center gap-2">
+                            {(editPlant.images || []).map((src, idx) => (
+                              <div key={idx} className="relative">
+                                <img
+                                  src={src}
+                                  alt=""
+                                  className="h-9 w-9 rounded-lg object-cover border border-emerald-400/20"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditPlant((prev) => ({
+                                      ...prev,
+                                      images: prev.images.filter((_, i) => i !== idx),
+                                    }))
+                                  }
+                                  className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                            <label className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-emerald-400/40 bg-[#07130E] px-2.5 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-950/60">
+                              <Upload className="h-3.5 w-3.5" />
+                              <span>Add Images (max 4)</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                onChange={(e) => handlePlantFilePick(e, setEditPlant, true)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                          <div className="flex items-center justify-between pt-1">
+                            <label className="flex items-center gap-1.5 text-emerald-200 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={editPlant.featured}
+                                onChange={(e) =>
+                                  setEditPlant({ ...editPlant, featured: e.target.checked })
+                                }
+                              />
+                              Featured
+                            </label>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingPlantId(null)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/20 px-2.5 py-1 font-semibold text-emerald-200"
+                              >
+                                <X className="h-3.5 w-3.5" /> Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={savingPlant}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-3 py-1 font-bold text-[#07130E] hover:bg-emerald-300 disabled:opacity-60"
+                              >
+                                <Check className="h-3.5 w-3.5" /> Save
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={prod.images?.[0]}
+                              alt={prod.name}
+                              className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-white">{prod.name}</p>
+                              <p className="text-[11px] text-emerald-200/65">
+                                {prod.category} • ₹{prod.price}
+                              </p>
+                              <p
+                                className={`mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold ${
+                                  prod.stock <= 5 ? 'text-rose-300' : 'text-emerald-300'
+                                }`}
+                              >
+                                {prod.stock <= 5 && <AlertTriangle className="h-3 w-3" />}
+                                Stock: {prod.stock}
+                              </p>
+                            </div>
+                          </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleQuickStockAdjust(prod, -1)}
-                        className="rounded-lg border border-emerald-400/25 px-2 py-1 font-bold hover:bg-emerald-900"
-                      >
-                        -1
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleQuickStockAdjust(prod, 5)}
-                        className="rounded-lg border border-emerald-400/25 px-2 py-1 font-bold text-emerald-300 hover:bg-emerald-900"
-                      >
-                        +5
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeletePlant(prod._id, prod.name)}
-                        className="rounded-lg p-1.5 text-rose-300 hover:bg-rose-950/60"
-                        aria-label="Delete plant"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFeatured(prod)}
+                              title={prod.featured ? 'Remove Featured' : 'Mark Featured'}
+                              className={`rounded-lg p-1.5 transition ${
+                                prod.featured
+                                  ? 'text-amber-300 bg-amber-400/15'
+                                  : 'text-emerald-200/50 hover:bg-emerald-900/50'
+                              }`}
+                            >
+                              <Star className={`h-4 w-4 ${prod.featured ? 'fill-amber-300' : ''}`} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickStockAdjust(prod, -1)}
+                              className="rounded-lg border border-emerald-400/25 px-2 py-1 font-bold hover:bg-emerald-900"
+                            >
+                              -1
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickStockAdjust(prod, 5)}
+                              className="rounded-lg border border-emerald-400/25 px-2 py-1 font-bold text-emerald-300 hover:bg-emerald-900"
+                            >
+                              +5
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditPlant(prod)}
+                              title="Edit Plant"
+                              className="rounded-lg p-1.5 text-emerald-200 hover:bg-emerald-900/50"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePlant(prod._id, prod.name)}
+                              className="rounded-lg p-1.5 text-rose-300 hover:bg-rose-950/60"
+                              aria-label="Delete plant"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -952,52 +1381,152 @@ export default function AdminDashboardPage() {
 
               <form
                 onSubmit={handleCreateCategory}
-                className="grid gap-3 rounded-3xl border border-emerald-400/20 bg-[#0B1D15] p-5 sm:grid-cols-3 text-xs"
+                className="grid gap-3 rounded-3xl border border-emerald-400/20 bg-[#0B1D15] p-5 sm:grid-cols-2 lg:grid-cols-4 text-xs items-center"
               >
                 <input
                   required
                   placeholder="Category Name"
                   value={newCat.name}
                   onChange={(e) => setNewCat({ ...newCat, name: e.target.value })}
-                  className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
+                  className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2.5 text-white outline-none"
                 />
                 <input
                   required
                   placeholder="Short Description"
                   value={newCat.description}
                   onChange={(e) => setNewCat({ ...newCat, description: e.target.value })}
-                  className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
+                  className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2.5 text-white outline-none"
                 />
+                <div className="flex items-center gap-2">
+                  {newCat.image && (
+                    <img
+                      src={newCat.image}
+                      alt="Preview"
+                      className="h-9 w-9 rounded-lg object-cover border border-emerald-400/30 shrink-0"
+                    />
+                  )}
+                  <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-400/40 bg-[#07130E] px-3 py-2.5 font-semibold text-emerald-200 hover:bg-emerald-950/60 transition">
+                    <Upload className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{newCat.image ? 'Change Image' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleCategoryFilePick(e, setNewCat)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
                 <button
                   type="submit"
-                  className="rounded-xl bg-amber-400 px-4 py-2 font-extrabold text-[#07130E] hover:bg-amber-300"
+                  disabled={savingCat}
+                  className="rounded-xl bg-amber-400 px-4 py-2.5 font-extrabold text-[#07130E] hover:bg-amber-300 disabled:opacity-60"
                 >
-                  + Add Category
+                  {savingCat ? 'Saving...' : '+ Add Category'}
                 </button>
               </form>
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {categories.map((cat) => (
-                  <div
-                    key={cat._id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-[#0B1D15] p-3.5 text-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img src={cat.image} alt="" className="h-12 w-12 rounded-xl object-cover shrink-0" />
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-white">{cat.name}</p>
-                        <p className="truncate text-[11px] text-emerald-200/65">{cat.description}</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCategory(cat._id, cat.name)}
-                      className="rounded-lg p-1.5 text-rose-300 hover:bg-rose-950/60 shrink-0"
+                {categories.map((cat) => {
+                  const isEditing = editingCatId === cat._id;
+                  return (
+                    <div
+                      key={cat._id}
+                      className="rounded-2xl border border-emerald-400/15 bg-[#0B1D15] p-3.5 text-xs"
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+                      {isEditing ? (
+                        <form onSubmit={(e) => handleUpdateCategory(e, cat._id)} className="space-y-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={editCat.image || cat.image}
+                              alt=""
+                              className="h-12 w-12 rounded-xl object-cover shrink-0 border border-emerald-400/20"
+                            />
+                            <div className="flex-1 space-y-1.5">
+                              <input
+                                required
+                                placeholder="Category Name"
+                                value={editCat.name}
+                                onChange={(e) => setEditCat({ ...editCat, name: e.target.value })}
+                                className="w-full rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                              />
+                              <input
+                                required
+                                placeholder="Description"
+                                value={editCat.description}
+                                onChange={(e) =>
+                                  setEditCat({ ...editCat, description: e.target.value })
+                                }
+                                className="w-full rounded-lg border border-emerald-400/25 bg-[#07130E] px-2.5 py-1.5 text-white outline-none"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-emerald-400/40 bg-[#07130E] px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-950/60 transition">
+                              <Upload className="h-3.5 w-3.5" />
+                              <span>Upload New Image</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleCategoryFilePick(e, setEditCat)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingCatId(null)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/20 px-2.5 py-1 font-semibold text-emerald-200 hover:bg-emerald-950/50"
+                            >
+                              <X className="h-3.5 w-3.5" /> Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingCat}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-3 py-1 font-bold text-[#07130E] hover:bg-emerald-300 disabled:opacity-60"
+                            >
+                              <Check className="h-3.5 w-3.5" /> Save
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={cat.image}
+                              alt=""
+                              className="h-12 w-12 rounded-xl object-cover shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-white">{cat.name}</p>
+                              <p className="truncate text-[11px] text-emerald-200/65">
+                                {cat.description}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => startEditCategory(cat)}
+                              title="Edit Category"
+                              className="rounded-lg p-1.5 text-emerald-200 hover:bg-emerald-900/50"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(cat._id, cat.name)}
+                              title="Delete Category"
+                              className="rounded-lg p-1.5 text-rose-300 hover:bg-rose-950/60"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1048,6 +1577,82 @@ export default function AdminDashboardPage() {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {tab === 'enquiries' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-bold text-white">
+                  User Enquiries ({enquiries.length})
+                </h2>
+                <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
+                  {enquiries.filter((e) => e.status === 'new').length} Unresolved
+                </span>
+              </div>
+
+              {enquiries.length === 0 ? (
+                <div className="rounded-3xl border border-emerald-400/15 bg-[#0B1D15] p-10 text-center text-xs text-emerald-200/65">
+                  No user enquiries yet.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {enquiries.map((enq) => (
+                    <div
+                      key={enq._id}
+                      className="rounded-3xl border border-emerald-400/15 bg-[#0B1D15] p-5 text-xs space-y-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-extrabold text-white">{enq.subject}</p>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                enq.status === 'resolved'
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-amber-400/20 text-amber-300'
+                              }`}
+                            >
+                              {enq.status || 'new'}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-emerald-200/75">
+                            {enq.name} • {enq.email} • {new Date(enq.createdAt).toLocaleString()}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={`mailto:${enq.email}?subject=${encodeURIComponent(`Re: ${enq.subject}`)}`}
+                            className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/25 bg-[#07130E] px-3 py-1.5 font-bold text-emerald-200 hover:bg-emerald-950"
+                          >
+                            <Mail className="h-3.5 w-3.5" /> Reply
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleEnquiryStatus(enq)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-1.5 font-bold text-[#07130E] hover:bg-emerald-300"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            {enq.status === 'resolved' ? 'Reopen' : 'Mark Resolved'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEnquiry(enq._id)}
+                            className="rounded-lg p-1.5 text-rose-300 hover:bg-rose-950/60"
+                            aria-label="Delete enquiry"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="rounded-2xl bg-[#07130E] p-3.5 text-emerald-100/90 leading-relaxed">
+                        {enq.message}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </main>

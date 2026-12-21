@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Leaf, ShieldCheck, Truck, Sparkles } from 'lucide-react';
+import { ArrowRight, Leaf, ShieldCheck, Truck, Sparkles, RefreshCw, ShoppingBag } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
-import { TransitionLink } from '../context/PageTransitionContext';
+import { TransitionLink, usePageTransition } from '../context/PageTransitionContext';
 import ProductCard from '../components/shop/ProductCard';
 import {
   ScrollAtmosphereController,
@@ -34,10 +34,45 @@ import {
 gsap.registerPlugin(ScrollTrigger);
 
 export default function ShopHomePage() {
-  const { reducedMotion } = useStore();
+  const { reducedMotion, addToCart, showToast } = useStore();
+  const { navigateWithTransition } = usePageTransition();
   const [categories, setCategories] = useState([]);
   const [featured, setFeatured] = useState([]);
   const [totalProducts, setTotalProducts] = useState(16);
+  const [recentPlants, setRecentPlants] = useState([]);
+  const [quizEnv, setQuizEnv] = useState('indoor');
+  const [quizGoal, setQuizGoal] = useState('Air Purifying Plants');
+  const [addingCombo, setAddingCombo] = useState(false);
+
+  const handleAddStarterCombo = async () => {
+    if (featured.length === 0 || addingCombo) return;
+    setAddingCombo(true);
+    try {
+      const picks = featured.slice(0, 2);
+      for (const item of picks) {
+        await addToCart(item._id, 1);
+      }
+      showToast('Starter Plant Combo added to cart!');
+      navigateWithTransition('/cart', 'leaves');
+    } catch (err) {
+      if (err?.requiresAuth) {
+        navigateWithTransition('/auth', 'loginToDashboard');
+      } else {
+        showToast(err.message || 'Please sign in to add combo.', 'info');
+      }
+    } finally {
+      setAddingCombo(false);
+    }
+  };
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('gb_recent_plants');
+      if (raw) setRecentPlants(JSON.parse(raw));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const heroRef = useRef(null);
   const categoryGridRef = useRef(null);
@@ -331,13 +366,23 @@ export default function ShopHomePage() {
               Featured Living Specimens
             </h2>
           </div>
-          <TransitionLink
-            to="/plants"
-            transition="shopToCategory"
-            className="text-sm font-bold text-leaf hover:underline"
-          >
-            Shop Full Catalog →
-          </TransitionLink>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3.5 py-1.5 text-xs font-bold text-forest hover:bg-mint transition"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </button>
+            <TransitionLink
+              to="/plants"
+              transition="shopToCategory"
+              className="text-sm font-bold text-leaf hover:underline"
+            >
+              Shop Full Catalog →
+            </TransitionLink>
+          </div>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -347,6 +392,113 @@ export default function ShopHomePage() {
         </div>
         <div className="wooden-nursery-shelf mt-4 h-4 w-full rounded-full" />
       </section>
+
+      {/* Quick Plant Finder Quiz */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-mint/60 via-white to-cream p-6 sm:p-8 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <div className="max-w-lg">
+              <p className="text-xs font-bold uppercase tracking-widest text-leaf">
+                Quick Plant Finder
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-extrabold text-forest">
+                Not sure which plant fits your space?
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Pick your space &amp; preference to jump straight to matching botanicals.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {['indoor', 'outdoor'].map((env) => (
+                <button
+                  key={env}
+                  type="button"
+                  onClick={() => setQuizEnv(env)}
+                  className={`rounded-full px-4 py-2 font-bold capitalize transition ${
+                    quizEnv === env
+                      ? 'bg-forest text-white'
+                      : 'border border-emerald-200 bg-white text-forest hover:bg-mint/50'
+                  }`}
+                >
+                  {env}
+                </button>
+              ))}
+              <select
+                value={quizGoal}
+                onChange={(e) => setQuizGoal(e.target.value)}
+                className="rounded-full border border-emerald-200 bg-white px-4 py-2 font-bold text-forest outline-none"
+              >
+                {categories.map((c) => (
+                  <option key={c._id} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithTransition(
+                    `/plants?environment=${encodeURIComponent(quizEnv)}&category=${encodeURIComponent(quizGoal)}`,
+                    'shopToCategory'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-full bg-leaf px-5 py-2 font-bold text-white shadow hover:bg-forest transition"
+              >
+                Find Plants <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Nursery Combo & Pot Bundle Deal */}
+      {featured.length >= 2 && (
+        <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-emerald-200 bg-forest p-6 sm:p-8 text-white shadow-lg">
+            <div className="max-w-xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-mint">
+                <Sparkles className="h-3.5 w-3.5" /> Bundle &amp; Save
+              </span>
+              <h2 className="mt-2 font-display text-2xl font-extrabold">
+                Starter Living Sanctuary Combo
+              </h2>
+              <p className="mt-1 text-xs text-emerald-100/85">
+                Pair {featured[0].name} + {featured[1].name} together and use code <strong>GREEN10</strong> at checkout for 10% off!
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={addingCombo}
+              onClick={handleAddStarterCombo}
+              className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-xs font-extrabold text-[#07130E] shadow hover:bg-amber-300 transition disabled:opacity-60"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {addingCombo ? 'Adding Combo...' : 'Add 2-Plant Combo to Cart'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Recently Viewed Plants */}
+      {recentPlants.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mb-6 flex items-end justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-leaf">
+                Welcome Back
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-extrabold text-forest">
+                Recently Viewed Plants
+              </h2>
+            </div>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {recentPlants.map((plant, idx) => (
+              <ProductCard key={plant._id} product={plant} index={idx} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Chapter 6: Closing Dark Studio Sanctuary Reveal */}
       <ClosingSanctuaryReveal />

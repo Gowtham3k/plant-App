@@ -1,5 +1,5 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Outlet, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { PageTransitionProvider } from './context/PageTransitionContext';
@@ -63,6 +63,33 @@ function StoreLayout() {
 
 function AppRoutes() {
   const { reducedMotion } = useStore();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const onBack = (e) => {
+      if (location.pathname !== '/' && location.pathname !== '/shop') {
+        e.preventDefault?.();
+        navigate(-1);
+      }
+    };
+    document.addEventListener('backbutton', onBack, false);
+    const capApp = window?.Capacitor?.Plugins?.App;
+    let listener;
+    if (capApp?.addListener) {
+      listener = capApp.addListener('backButton', ({ canGoBack }) => {
+        if (canGoBack && location.pathname !== '/shop' && location.pathname !== '/') {
+          navigate(-1);
+        } else {
+          capApp.exitApp?.();
+        }
+      });
+    }
+    return () => {
+      document.removeEventListener('backbutton', onBack, false);
+      listener?.remove?.();
+    };
+  }, [location.pathname, navigate]);
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <PageTransitionProvider>

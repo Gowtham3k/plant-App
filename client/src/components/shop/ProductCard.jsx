@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ShoppingBag, Star, Eye, Leaf, Sparkles, Droplets, ShieldCheck, Maximize2 } from 'lucide-react';
+import { ShoppingBag, Star, Eye, Leaf, Sparkles, Droplets, ShieldCheck } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { TransitionLink, usePageTransition } from '../../context/PageTransitionContext';
 import WishlistButton from '../animations/WishlistButton';
 import { WALL_TONES } from '../animations/BotanicalPhase2Effects';
 
 export default function ProductCard({ product, index = 0 }) {
-  const { addToCart, showToast, reducedMotion, wallTone, openQuickView } = useStore();
+  const { addToCart, showToast, reducedMotion, wallTone } = useStore();
   const { navigateWithTransition } = usePageTransition();
   const [adding, setAdding] = useState(false);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
@@ -299,18 +299,10 @@ export default function ProductCard({ product, index = 0 }) {
             <ShoppingBag className="h-3.5 w-3.5" />
             Add
           </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              openQuickView(product);
-            }}
-            title="Quick View Aperture"
-            className="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-white px-2.5 py-2 text-xs font-bold text-forest transition hover:bg-mint"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-          </button>
+          <WishlistButton
+            productId={product._id}
+            className="!rounded-xl border border-emerald-200 !bg-white px-2.5 py-2 !shadow-none hover:bg-mint"
+          />
           <TransitionLink
             to={`/plants/${product._id}`}
             transition="productExpand"

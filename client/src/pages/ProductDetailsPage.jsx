@@ -11,6 +11,10 @@ import {
   Zap,
   ArrowLeft,
   Rotate3D,
+  Share2,
+  MapPin,
+  Bell,
+  MessageCircle,
 } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
@@ -43,6 +47,9 @@ export default function ProductDetailsPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [pincode, setPincode] = useState('');
+  const [pincodeStatus, setPincodeStatus] = useState(null);
+  const [stockAlertSet, setStockAlertSet] = useState(false);
 
   const loadProduct = async () => {
     setLoading(true);
@@ -52,6 +59,33 @@ export default function ProductDetailsPage() {
       setProduct(loaded);
       setReviews(res.data.data.reviews || []);
       setActiveImage(0);
+      try {
+        const alerts = JSON.parse(localStorage.getItem('gb_stock_alerts') || '[]');
+        setStockAlertSet(alerts.includes(loaded._id));
+      } catch {
+        setStockAlertSet(false);
+      }
+
+      try {
+        const raw = localStorage.getItem('gb_recent_plants');
+        const list = raw ? JSON.parse(raw) : [];
+        const compact = {
+          _id: loaded._id,
+          name: loaded.name,
+          category: loaded.category,
+          price: loaded.price,
+          originalPrice: loaded.originalPrice,
+          discountPercent: loaded.discountPercent,
+          images: loaded.images,
+          rating: loaded.rating,
+          stock: loaded.stock,
+          environment: loaded.environment,
+        };
+        const updated = [compact, ...list.filter((p) => p._id !== loaded._id)].slice(0, 4);
+        localStorage.setItem('gb_recent_plants', JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
 
       // Load related nursery shelf plants in same category
       const relRes = await api.get('/products', {
@@ -612,6 +646,27 @@ export default function ProductDetailsPage() {
               Add to Cart
             </motion.button>
 
+            <button
+              type="button"
+              onClick={async () => {
+                const url = window.location.href;
+                if (navigator.share) {
+                  try {
+                    await navigator.share({ title: product.name, text: `Check out ${product.name} on GreenBuddy!`, url });
+                    return;
+                  } catch {
+                    // Fallback to clipboard
+                  }
+                }
+                navigator.clipboard?.writeText(url);
+                showToast('Plant link copied!');
+              }}
+              title="Share Plant"
+              className="inline-flex items-center justify-center rounded-2xl border border-emerald-200 bg-white p-3.5 text-forest hover:bg-mint transition"
+            >
+              <Share2 className="h-4 w-4" />
+            </button>
+
             <motion.button
               whileTap={{ scale: 0.96 }}
               type="button"
@@ -624,6 +679,84 @@ export default function ProductDetailsPage() {
             </motion.button>
 
             <WishlistButton productId={product._id} className="h-12 w-12 border border-emerald-200" />
+
+            <a
+              href={`https://wa.me/919876543210?text=${encodeURIComponent(`Hi GreenBuddy! I have a question about ${product.name} (₹${product.price}).`)}`}
+              target="_blank"
+              rel="noreferrer"
+              title="Ask on WhatsApp"
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-3.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+          </div>
+
+          {outOfStock && (
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  const alerts = JSON.parse(localStorage.getItem('gb_stock_alerts') || '[]');
+                  if (!alerts.includes(product._id)) {
+                    localStorage.setItem('gb_stock_alerts', JSON.stringify([...alerts, product._id]));
+                  }
+                  setStockAlertSet(true);
+                  showToast('We will alert you when this plant is back in stock!');
+                } catch {
+                  setStockAlertSet(true);
+                }
+              }}
+              className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold transition ${
+                stockAlertSet
+                  ? 'border-emerald-300 bg-mint text-forest'
+                  : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+              }`}
+            >
+              <Bell className="h-4 w-4" />
+              {stockAlertSet ? 'Back-in-Stock Alert Enabled' : 'Notify Me When Back in Stock'}
+            </button>
+          )}
+
+          {/* Pincode Delivery Check */}
+          <div className="mt-5 rounded-2xl border border-emerald-100 bg-white p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <MapPin className="h-4 w-4 text-leaf shrink-0" />
+              <input
+                type="text"
+                maxLength={6}
+                placeholder="Enter 6-digit pincode for delivery check"
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
+                className="flex-1 rounded-xl border border-emerald-200 bg-cream px-3 py-2 text-xs outline-none focus:border-leaf"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (pincode.length !== 6) {
+                    setPincodeStatus({ ok: false, text: 'Enter a valid 6-digit Indian pincode.' });
+                    return;
+                  }
+                  const days = Number(pincode[0]) <= 6 ? '2–4 days' : '4–6 days';
+                  setPincodeStatus({
+                    ok: true,
+                    text: `Delivery available to ${pincode} in ${days} • Free delivery on orders ₹999+`,
+                  });
+                }}
+                className="rounded-xl bg-forest px-4 py-2 text-xs font-bold text-white hover:bg-leaf"
+              >
+                Check
+              </button>
+            </div>
+            {pincodeStatus && (
+              <p
+                className={`mt-2 text-xs font-semibold ${
+                  pincodeStatus.ok ? 'text-emerald-700' : 'text-rose-600'
+                }`}
+              >
+                {pincodeStatus.text}
+              </p>
+            )}
           </div>
         </div>
       </div>

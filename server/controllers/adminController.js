@@ -3,6 +3,7 @@ const Product = require('../models/Product');
 const Category = require('../models/Category');
 const Order = require('../models/Order');
 const Notification = require('../models/Notification');
+const ContactMessage = require('../models/ContactMessage');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -101,6 +102,7 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
   const order = await Order.findById(req.params.id);
   if (!order) throw new ApiError(404, 'Order not found.');
 
+  const prevStatus = order.orderStatus;
   order.orderStatus = orderStatus;
   if (orderStatus === 'Delivered' && order.paymentMethod === 'COD') {
     order.paymentStatus = 'paid';
@@ -110,6 +112,14 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
     note: note || `Order status updated to ${orderStatus}.`,
   });
   await order.save();
+
+  if (prevStatus !== 'Cancelled' && orderStatus === 'Cancelled') {
+    await Promise.all(
+      order.items.map((item) =>
+        Product.findByIdAndUpdate(item.productId, { $inc: { stock: item.quantity } })
+      )
+    );
+  }
 
   await Notification.create({
     userId: order.userId,
@@ -158,10 +168,38 @@ const getSalesReport = asyncHandler(async (_req, res) => {
   res.json({ success: true, data: { topProducts } });
 });
 
+const getEnquiries = asyncHandler(async (_req, res) => {
+  const enquiries = await ContactMessage.find().sort({ createdAt: -1 });
+  res.json({ success: true, data: enquiries });
+});
+
+const updateEnquiryStatus = asyncHandler(async (req, res) => {
+  const { status } = req.body;
+  if (!['new', 'resolved'].includes(status)) {
+    throw new ApiError(400, 'Invalid enquiry status.');
+  }
+  const msg = await ContactMessage.findByIdAndUpdate(
+    req.params.id,
+    { status },
+    { new: true }
+  );
+  if (!msg) throw new ApiError(404, 'Enquiry not found.');
+  res.json({ success: true, message: `Enquiry marked ${status}.`, data: msg });
+});
+
+const deleteEnquiry = asyncHandler(async (req, res) => {
+  const msg = await ContactMessage.findByIdAndDelete(req.params.id);
+  if (!msg) throw new ApiError(404, 'Enquiry not found.');
+  res.json({ success: true, message: 'Enquiry deleted.' });
+});
+
 module.exports = {
   getDashboard,
   getOrders,
   updateOrderStatus,
   getCustomers,
   getSalesReport,
+  getEnquiries,
+  updateEnquiryStatus,
+  deleteEnquiry,
 };

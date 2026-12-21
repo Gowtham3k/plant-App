@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Package, Truck, CheckCircle2, Sprout, Home } from 'lucide-react';
+import { Package, Truck, CheckCircle2, Sprout, Home, RotateCcw, XCircle, Download, Gift } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
-import { TransitionLink } from '../context/PageTransitionContext';
+import { TransitionLink, usePageTransition } from '../context/PageTransitionContext';
 import { OrderLoadingState } from '../components/animations/BotanicalStates';
 
 const STEPS = [
@@ -15,11 +15,13 @@ const STEPS = [
 ];
 
 export default function OrdersPage() {
-  const { user } = useStore();
+  const { user, addToCart, showToast } = useStore();
+  const { navigateWithTransition } = usePageTransition();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
 
-  useEffect(() => {
+  const loadOrders = () => {
     if (!user) {
       setLoading(false);
       return;
@@ -28,7 +30,161 @@ export default function OrdersPage() {
       .get('/orders/my-orders')
       .then((res) => setOrders(res.data.data || []))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadOrders();
   }, [user]);
+
+  const handleCancelOrder = async (order) => {
+    if (!window.confirm(`Cancel order ${order.orderNumber}?`)) return;
+    setBusyId(order._id);
+    try {
+      await api.put(`/orders/${order._id}/cancel`);
+      showToast(`Order ${order.orderNumber} cancelled.`);
+      loadOrders();
+    } catch (err) {
+      showToast(err.message || 'Could not cancel order.', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReorder = async (order) => {
+    setBusyId(order._id);
+    try {
+      for (const item of order.items) {
+        if (item.productId) {
+          await addToCart(item.productId, item.quantity || 1);
+        }
+      }
+      showToast('Plants added to your cart!');
+      navigateWithTransition('/cart', 'leaves');
+    } catch (err) {
+      showToast(err.message || 'Some items could not be reordered.', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDownloadReceipt = (order) => {
+    const addr = order.shippingAddress || {};
+    const txnRef = order.paymentId?.transactionRef ? ` • Ref: ${order.paymentId.transactionRef}` : '';
+    const rows = order.items
+      .map(
+        (it, idx) => `
+        <tr>
+          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;color:#64748b">${idx + 1}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#1b4332">${it.name}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center">${it.quantity}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:right">₹${Number(it.price).toFixed(2)}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600">₹${(it.price * it.quantity).toFixed(2)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Official Receipt - ${order.orderNumber}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f7f5; color: #1e293b; margin: 0; padding: 28px 16px; }
+    .invoice { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #d1fae5; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(27,67,50,0.08); }
+    .header { background: #1b4332; color: #fff; padding: 24px 28px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .brand { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .sub { font-size: 12px; color: #a7f3d0; margin-top: 4px; }
+    .badge { display: inline-block; background: #d1fae5; color: #065f46; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .body { padding: 26px 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #e2e8f0; }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; font-weight: 700; margin-bottom: 6px; }
+    .val { font-size: 13px; line-height: 1.55; color: #1e293b; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; background: #f8faf8; padding: 10px 8px; border-bottom: 2px solid #d1fae5; }
+    .totals { margin-top: 18px; margin-left: auto; max-width: 280px; font-size: 13px; }
+    .row { display: flex; justify-content: space-between; padding: 5px 0; color: #475569; }
+    .grand { display: flex; justify-content: space-between; padding: 10px 0 0; margin-top: 6px; border-top: 2px solid #1b4332; font-size: 16px; font-weight: 800; color: #1b4332; }
+    .gift { margin-top: 18px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #92400e; }
+    .footer { background: #f8faf8; border-top: 1px solid #e2e8f0; padding: 16px 28px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #64748b; }
+    .print-btn { background: #1b4332; color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    @media print { body { background: #fff; padding: 0; } .invoice { box-shadow: none; border: none; } .print-btn { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="invoice">
+    <div class="header">
+      <div>
+        <div class="brand">GreenBuddy Botanical Store</div>
+        <div class="sub">Bring Nature Home. &bull; Bengaluru, India &bull; care@greenbuddystore.com</div>
+      </div>
+      <div style="text-align:right">
+        <span class="badge">Official Order Receipt</span>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">INV-${order.orderNumber}</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="grid">
+        <div>
+          <div class="label">Billed &amp; Shipped To</div>
+          <div class="val">
+            <strong>${addr.fullName || user?.name || 'Valued Customer'}</strong><br />
+            ${addr.street || ''}<br />
+            ${[addr.city, addr.state, addr.postalCode].filter(Boolean).join(', ')}<br />
+            ${addr.country || 'India'} ${addr.phone ? `&bull; ${addr.phone}` : ''}
+          </div>
+        </div>
+        <div>
+          <div class="label">Order &amp; Payment Details</div>
+          <div class="val">
+            <strong>Order No:</strong> ${order.orderNumber}<br />
+            <strong>Order Date:</strong> ${new Date(order.createdAt).toLocaleString()}<br />
+            <strong>Order Status:</strong> ${order.orderStatus}<br />
+            <strong>Payment:</strong> ${order.paymentMethod} (${String(order.paymentStatus || '').toUpperCase()})${txnRef}
+          </div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Plant / Item</th>
+            <th style="text-align:center">Qty</th>
+            <th style="text-align:right">Unit Price</th>
+            <th style="text-align:right">Amount</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+
+      <div class="totals">
+        <div class="row"><span>Subtotal</span><span>₹${Number(order.subtotal).toFixed(2)}</span></div>
+        ${order.discountAmount ? `<div class="row" style="color:#047857;font-weight:600"><span>Promo (${order.promoCode})</span><span>-₹${Number(order.discountAmount).toFixed(2)}</span></div>` : ''}
+        <div class="row"><span>Delivery Charge</span><span>${order.deliveryCharge === 0 ? 'FREE' : `₹${Number(order.deliveryCharge).toFixed(2)}`}</span></div>
+        <div class="grand"><span>Total Paid / Due</span><span>₹${Number(order.totalAmount).toFixed(2)}</span></div>
+      </div>
+
+      ${order.giftMessage ? `<div class="gift"><strong>Gift Note:</strong> ${order.giftMessage}</div>` : ''}
+    </div>
+
+    <div class="footer">
+      <span>This is a computer-generated official receipt from GreenBuddy Botanical Store and does not require a physical signature.</span>
+      <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `INV-${order.orderNumber}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   if (!user) {
     return (
@@ -143,6 +299,53 @@ export default function OrdersPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+
+                {(order.promoCode || order.giftMessage) && (
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs">
+                    {order.promoCode && (
+                      <span className="rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700">
+                        Promo {order.promoCode}: -₹{order.discountAmount}
+                      </span>
+                    )}
+                    {order.giftMessage && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 font-semibold text-amber-800">
+                        <Gift className="h-3.5 w-3.5" />
+                        Gift Note: {order.giftMessage}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-emerald-50 pt-4 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReceipt(order)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-4 py-1.5 font-bold text-forest hover:bg-mint transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Receipt
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === order._id}
+                    onClick={() => handleReorder(order)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-mint px-4 py-1.5 font-bold text-forest hover:bg-emerald-200 transition disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reorder
+                  </button>
+                  {['Placed', 'Confirmed'].includes(order.orderStatus) && (
+                    <button
+                      type="button"
+                      disabled={busyId === order._id}
+                      onClick={() => handleCancelOrder(order)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-1.5 font-bold text-rose-700 hover:bg-rose-100 transition disabled:opacity-50"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Cancel Order
+                    </button>
+                  )}
                 </div>
               </motion.div>
             );

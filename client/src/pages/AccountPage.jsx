@@ -16,6 +16,9 @@ import {
   Droplets,
   Sun,
   Sparkles,
+  Copy,
+  Share2,
+  CheckCircle2,
 } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
@@ -61,6 +64,26 @@ export default function AccountPage() {
   });
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
   const [deletePassword, setDeletePassword] = useState('');
+  const [wateredMap, setWateredMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('gb_garden_watered') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const referralCode = 'FRIEND50';
+
+  const markPlantWatered = (plantKey) => {
+    const next = { ...wateredMap, [plantKey]: new Date().toLocaleDateString() };
+    setWateredMap(next);
+    try {
+      localStorage.setItem('gb_garden_watered', JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast('Watering logged for today!');
+  };
 
   useEffect(() => {
     if (!user) {
@@ -366,6 +389,7 @@ export default function AccountPage() {
       <div className="mb-6 flex flex-wrap gap-2">
         {[
           ['profile', 'My Profile', User],
+          ['garden', 'My Garden Care', Sprout],
           ['addresses', 'Saved Addresses', MapPin],
           ['notifications', 'Notifications', Bell],
           ['password', 'Change Password', Lock],
@@ -395,30 +419,125 @@ export default function AccountPage() {
       </div>
 
       {tab === 'profile' && (
-        <form
-          onSubmit={handleSaveProfile}
-          className="rounded-3xl border border-emerald-100 bg-white p-6 shadow-sm space-y-4 max-w-xl"
-        >
-          <h2 className="font-display text-xl font-bold text-forest">Profile Details</h2>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Full Name"
-            className="w-full rounded-xl border border-emerald-200 bg-cream px-4 py-2.5 text-sm outline-none"
-          />
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Phone Number"
-            className="w-full rounded-xl border border-emerald-200 bg-cream px-4 py-2.5 text-sm outline-none"
-          />
-          <button
-            type="submit"
-            className="rounded-xl bg-forest px-6 py-2.5 text-sm font-bold text-white hover:bg-leaf"
+        <div className="grid gap-6 lg:grid-cols-2">
+          <form
+            onSubmit={handleSaveProfile}
+            className="rounded-3xl border border-emerald-100 bg-white p-6 shadow-sm space-y-4"
           >
-            Save Profile
-          </button>
-        </form>
+            <h2 className="font-display text-xl font-bold text-forest">Profile Details</h2>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Full Name"
+              className="w-full rounded-xl border border-emerald-200 bg-cream px-4 py-2.5 text-sm outline-none"
+            />
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Phone Number"
+              className="w-full rounded-xl border border-emerald-200 bg-cream px-4 py-2.5 text-sm outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-forest px-6 py-2.5 text-sm font-bold text-white hover:bg-leaf"
+            >
+              Save Profile
+            </button>
+          </form>
+
+          <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-mint/50 via-white to-cream p-6 shadow-sm space-y-4">
+            <h2 className="font-display text-xl font-bold text-forest">Invite Friends &amp; Earn ₹50</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Share your referral code with fellow plant lovers. They get ₹50 off orders ₹399+ at checkout!
+            </p>
+            <div className="flex items-center justify-between rounded-2xl border border-dashed border-emerald-300 bg-white px-4 py-3">
+              <span className="font-mono text-base font-extrabold tracking-wider text-forest">
+                {referralCode}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(referralCode);
+                    showToast('Referral code copied!');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-mint px-3 py-1.5 text-xs font-bold text-forest hover:bg-emerald-200"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const msg = `Get ₹50 off your first plant order on GreenBuddy! Use code ${referralCode} at checkout.`;
+                    if (navigator.share) {
+                      navigator.share({ title: 'GreenBuddy Referral', text: msg }).catch(() => {});
+                    } else {
+                      navigator.clipboard?.writeText(msg);
+                      showToast('Invite message copied!');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-forest px-3 py-1.5 text-xs font-bold text-white hover:bg-leaf"
+                >
+                  <Share2 className="h-3.5 w-3.5" /> Share
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'garden' && (
+        <div className="rounded-3xl border border-emerald-100 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold text-forest">My Garden &amp; Care Tracker</h2>
+              <p className="text-xs text-slate-500">
+                Track watering schedules for plants from your orders.
+              </p>
+            </div>
+          </div>
+          {myOrders.length === 0 ? (
+            <p className="text-xs text-slate-500 py-4">
+              Place your first plant order to start tracking watering care here!
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {myOrders
+                .flatMap((o) => o.items || [])
+                .filter((item, idx, arr) => arr.findIndex((x) => x.name === item.name) === idx)
+                .map((plant) => {
+                  const lastWatered = wateredMap[plant.name];
+                  return (
+                    <div
+                      key={plant.name}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-cream p-3.5 text-xs"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={plant.image || '/images/conservatory-interior.jpg'}
+                          alt=""
+                          className="h-12 w-12 rounded-xl object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-forest">{plant.name}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {lastWatered ? `Watered: ${lastWatered}` : 'Needs watering check'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => markPlantWatered(plant.name)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-forest px-3 py-1.5 font-bold text-white hover:bg-leaf shrink-0"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Watered
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
       )}
 
       {tab === 'addresses' && (

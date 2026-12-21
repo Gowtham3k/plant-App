@@ -25,6 +25,11 @@ api.interceptors.response.use(
       sessionStorage.removeItem('gb_store_token');
       sessionStorage.removeItem('gb_store_user');
     }
+    if (error.code === 'ECONNABORTED' || (!error.response && error.message === 'Network Error')) {
+      return Promise.reject(
+        new Error('Server is waking up or network is slow. Please retry in a few seconds.')
+      );
+    }
     const msg = error.response?.data?.message || error.message || 'Network request failed.';
     return Promise.reject(new Error(msg));
   }

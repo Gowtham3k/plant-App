@@ -27,6 +27,9 @@ const orderSchema = new mongoose.Schema(
     },
     subtotal: { type: Number, required: true },
     deliveryCharge: { type: Number, required: true, default: 0 },
+    promoCode: { type: String, default: '' },
+    discountAmount: { type: Number, default: 0 },
+    giftMessage: { type: String, default: '', maxlength: 250 },
     totalAmount: { type: Number, required: true },
     paymentMethod: {
       type: String,

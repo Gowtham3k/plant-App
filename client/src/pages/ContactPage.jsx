@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Leaf, Mail, MapPin, Phone, Send, CheckCircle2, Sparkles } from 'lucide-react';
+import { Leaf, Mail, MapPin, Phone, Send, CheckCircle2, Sparkles, MessageCircle, Stethoscope } from 'lucide-react';
 import Lottie from 'lottie-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
@@ -78,6 +78,15 @@ export default function ContactPage() {
                 </div>
                 <span>GreenBuddy Conservatory, Bengaluru, India</span>
               </div>
+              <a
+                href="https://wa.me/919876543210?text=Hi%20GreenBuddy%20Team!%20I%20need%20help%20with%20a%20plant%20or%20order."
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-400 px-5 py-2.5 text-xs font-extrabold text-[#07130E] shadow hover:bg-emerald-300 transition"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Chat on WhatsApp
+              </a>
             </div>
 
             <div className="mt-8 flex items-center gap-3 rounded-2xl bg-white/10 p-4">
@@ -196,6 +205,27 @@ export default function ContactPage() {
             </AnimatePresence>
           </motion.div>
         </div>
+
+        {/* Plant Doctor Quick Troubleshooting FAQ */}
+        <section className="mt-12 rounded-[32px] border border-emerald-100 bg-white p-7 sm:p-9 shadow-sm">
+          <div className="flex items-center gap-2 text-forest">
+            <Stethoscope className="h-5 w-5 text-leaf" />
+            <h2 className="font-display text-2xl font-extrabold">Plant Doctor — Quick Care FAQ</h2>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            {[
+              ['Yellowing Lower Leaves', 'Usually overwatering. Let the top 2 inches of soil dry out before watering again and ensure pot drainage.'],
+              ['Crispy Brown Leaf Tips', 'Low humidity or direct harsh sun. Move to bright indirect light and mist leaves twice a week.'],
+              ['Drooping / Wilting Stems', 'Check soil moisture: if bone dry, give a deep soak; if soggy, aerate roots and pause watering.'],
+              ['White Fuzzy Mealybugs', 'Wipe leaves gently with a cotton swab dipped in diluted neem oil + mild soap spray once a week.'],
+            ].map(([title, fix]) => (
+              <div key={title} className="rounded-2xl border border-emerald-100 bg-cream p-4">
+                <p className="font-bold text-forest">{title}</p>
+                <p className="mt-1.5 text-slate-600 leading-relaxed">{fix}</p>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

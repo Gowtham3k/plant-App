@@ -17,6 +17,11 @@ dist/
 build/
 client/dist/
 
+# Android signing keys
+*.jks
+*.keystore
+keystore.properties
+
 # OS & editor files
 .DS_Store
 Thumbs.db

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Leaf, Lock, Mail, User, Phone, ArrowLeft, Sprout } from 'lucide-react';
+import { Leaf, Lock, Mail, User, Phone, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { usePageTransition } from '../context/PageTransitionContext';
 import api from '../services/api';
@@ -17,8 +17,11 @@ export default function AuthCurtainPage() {
   const [mode, setMode] = useState(initialMode); // 'login' | 'register' | 'forgot'
   const [loginSuccessShower, setLoginSuccessShower] = useState(false);
 
+  const REMEMBERED_KEY = 'gb_remembered_credentials';
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
   const [name, setName] = useState('');
@@ -31,6 +34,20 @@ export default function AuthCurtainPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(REMEMBERED_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.email) setEmail(parsed.email);
+        if (parsed?.password) setPassword(parsed.password);
+        setRememberMe(true);
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+  }, []);
 
   useEffect(() => {
     const paramMode = searchParams.get('mode');
@@ -54,6 +71,18 @@ export default function AuthCurtainPage() {
     setLoading(true);
     try {
       const logged = await login({ email: email.trim(), password, rememberMe });
+      try {
+        if (rememberMe) {
+          localStorage.setItem(
+            REMEMBERED_KEY,
+            JSON.stringify({ email: email.trim(), password })
+          );
+        } else {
+          localStorage.removeItem(REMEMBERED_KEY);
+        }
+      } catch {
+        // Ignore storage errors
+      }
       showToast(
         logged?.role === 'admin'
           ? 'Welcome back, Admin! Opening Operations Console...'
@@ -118,29 +147,6 @@ export default function AuthCurtainPage() {
       setLoading(false);
     }
   };
-
-  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const isPasswordValid = password.length >= 8;
-  const isNameValid = name.trim().length >= 2;
-  const isPhoneValid = phone.replace(/\D/g, '').length >= 7;
-  const isConfirmValid = confirmPassword.length >= 8 && confirmPassword === password;
-
-  const SproutValid = ({ show }) => (
-    <AnimatePresence>
-      {show && (
-        <motion.span
-          initial={{ scale: 0, opacity: 0, rotate: -20 }}
-          animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          exit={{ scale: 0, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 20 }}
-          title="Verified botanical input"
-          className="pointer-events-none absolute right-3 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-forest"
-        >
-          <Sprout className="h-3.5 w-3.5 text-leaf" />
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
 
   return (
     <div className="relative flex min-h-screen bg-cream">
@@ -299,9 +305,8 @@ export default function AuthCurtainPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-10 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
+                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-4 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
                     />
-                    <SproutValid show={isEmailValid} />
                   </div>
                 </div>
 
@@ -310,14 +315,21 @@ export default function AuthCurtainPage() {
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-10 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
                     />
-                    <SproutValid show={isPasswordValid} />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-2.5 flex h-5 w-5 items-center justify-center text-slate-500 hover:text-forest transition"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
                 </div>
 
@@ -372,9 +384,8 @@ export default function AuthCurtainPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Maya Patel"
-                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-10 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
+                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-4 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
                     />
-                    <SproutValid show={isNameValid} />
                   </div>
                 </div>
 
@@ -388,9 +399,8 @@ export default function AuthCurtainPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-10 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
+                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-4 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
                     />
-                    <SproutValid show={isEmailValid} />
                   </div>
                 </div>
 
@@ -404,9 +414,8 @@ export default function AuthCurtainPage() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98765 43210"
-                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-10 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
+                      className="w-full rounded-xl border border-emerald-200 bg-cream py-2.5 pl-10 pr-4 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
                     />
-                    <SproutValid show={isPhoneValid} />
                   </div>
                 </div>
 
@@ -419,9 +428,8 @@ export default function AuthCurtainPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="At least 8 characters"
-                      className="w-full rounded-xl border border-emerald-200 bg-cream pl-4 pr-10 py-2.5 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
+                      className="w-full rounded-xl border border-emerald-200 bg-cream px-4 py-2.5 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
                     />
-                    <SproutValid show={isPasswordValid} />
                   </div>
                 </div>
 
@@ -434,9 +442,8 @@ export default function AuthCurtainPage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat password"
-                      className="w-full rounded-xl border border-emerald-200 bg-cream pl-4 pr-10 py-2.5 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
+                      className="w-full rounded-xl border border-emerald-200 bg-cream px-4 py-2.5 text-sm outline-none transition-all duration-200 focus:border-leaf focus:ring-4 focus:ring-emerald-400/20"
                     />
-                    <SproutValid show={isConfirmValid} />
                   </div>
                 </div>
 

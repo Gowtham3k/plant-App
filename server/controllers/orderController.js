@@ -7,8 +7,30 @@ const Notification = require('../models/Notification');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 
+const PROMO_RULES = {
+  GREEN10: (subtotal) => Math.round(subtotal * 0.1),
+  WELCOME50: (subtotal) => (subtotal >= 499 ? 50 : 0),
+  FRIEND50: (subtotal) => (subtotal >= 399 ? 50 : 0),
+  PLANT100: (subtotal) => (subtotal >= 999 ? 100 : 0),
+};
+
+function computeOrderTotals(subtotal, promoCodeRaw) {
+  const code = String(promoCodeRaw || '').trim().toUpperCase();
+  const discountFn = PROMO_RULES[code];
+  const discountAmount = discountFn ? Math.min(subtotal, discountFn(subtotal)) : 0;
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const deliveryCharge = discountedSubtotal >= 999 ? 0 : 79;
+  const totalAmount = discountedSubtotal + deliveryCharge;
+  return {
+    promoCode: discountAmount > 0 ? code : '',
+    discountAmount,
+    deliveryCharge,
+    totalAmount,
+  };
+}
+
 const createPaymentSession = asyncHandler(async (req, res) => {
-  const { method, amount } = req.body;
+  const { method, amount, promoCode } = req.body;
   if (!['UPI', 'CARD'].includes(method)) {
     throw new ApiError(400, 'Gateway session is only required for UPI or CARD payments.');
   }
@@ -20,8 +42,7 @@ const createPaymentSession = asyncHandler(async (req, res) => {
   }
 
   const subtotal = validItems.reduce((s, i) => s + i.productId.price * i.quantity, 0);
-  const deliveryCharge = subtotal >= 999 ? 0 : 79;
-  const computedTotal = subtotal + deliveryCharge;
+  const { totalAmount: computedTotal } = computeOrderTotals(subtotal, promoCode);
 
   if (amount !== undefined && Number(amount) !== computedTotal) {
     throw new ApiError(400, 'Payment amount mismatch with cart total.');
@@ -85,7 +106,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
 });
 
 const createOrder = asyncHandler(async (req, res) => {
-  const { shippingAddress, paymentMethod, paymentId } = req.body;
+  const { shippingAddress, paymentMethod, paymentId, promoCode, giftMessage } = req.body;
 
   if (!['COD', 'UPI', 'CARD'].includes(paymentMethod)) {
     throw new ApiError(400, 'Invalid payment method.');
@@ -104,8 +125,12 @@ const createOrder = asyncHandler(async (req, res) => {
   }
 
   const subtotal = validItems.reduce((s, i) => s + i.productId.price * i.quantity, 0);
-  const deliveryCharge = subtotal >= 999 ? 0 : 79;
-  const totalAmount = subtotal + deliveryCharge;
+  const {
+    promoCode: appliedPromo,
+    discountAmount,
+    deliveryCharge,
+    totalAmount,
+  } = computeOrderTotals(subtotal, promoCode);
 
   let paymentStatus = 'pending';
   let linkedPaymentId = null;
@@ -155,6 +180,9 @@ const createOrder = asyncHandler(async (req, res) => {
     shippingAddress,
     subtotal,
     deliveryCharge,
+    promoCode: appliedPromo,
+    discountAmount,
+    giftMessage: String(giftMessage || '').trim().slice(0, 250),
     totalAmount,
     paymentMethod,
     paymentStatus,
@@ -214,10 +242,42 @@ const getOrderById = asyncHandler(async (req, res) => {
   res.json({ success: true, data: order });
 });
 
+const cancelOrder = asyncHandler(async (req, res) => {
+  const order = await Order.findOne({ _id: req.params.id, userId: req.user._id });
+  if (!order) throw new ApiError(404, 'Order not found.');
+
+  if (!['Placed', 'Confirmed'].includes(order.orderStatus)) {
+    throw new ApiError(400, `Cannot cancel order once it is ${order.orderStatus}.`);
+  }
+
+  order.orderStatus = 'Cancelled';
+  order.statusHistory.push({
+    status: 'Cancelled',
+    note: 'Order cancelled by customer.',
+  });
+  await order.save();
+
+  await Promise.all(
+    order.items.map((item) =>
+      Product.findByIdAndUpdate(item.productId, { $inc: { stock: item.quantity } })
+    )
+  );
+
+  await Notification.create({
+    userId: req.user._id,
+    title: `Order ${order.orderNumber} Cancelled`,
+    message: 'Your order has been cancelled and stock has been released.',
+    type: 'order',
+  });
+
+  res.json({ success: true, message: 'Order cancelled.', data: order });
+});
+
 module.exports = {
   createPaymentSession,
   verifyPayment,
   createOrder,
   getMyOrders,
   getOrderById,
+  cancelOrder,
 };

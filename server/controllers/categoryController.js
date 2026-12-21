@@ -1,4 +1,5 @@
 const Category = require('../models/Category');
+const Product = require('../models/Product');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { uploadImageBuffer } = require('../services/uploadService');
@@ -35,6 +36,8 @@ const updateCategory = asyncHandler(async (req, res) => {
   const cat = await Category.findById(req.params.id);
   if (!cat) throw new ApiError(404, 'Category not found.');
 
+  const oldName = cat.name;
+
   if (req.file) {
     const uploaded = await uploadImageBuffer(req.file.buffer, 'greenbuddy-store/categories');
     cat.image = uploaded.url;
@@ -49,6 +52,9 @@ const updateCategory = asyncHandler(async (req, res) => {
   if (req.body.accentColor !== undefined) cat.accentColor = req.body.accentColor;
 
   await cat.save();
+  if (req.body.name && oldName !== cat.name) {
+    await Product.updateMany({ category: oldName }, { category: cat.name });
+  }
   res.json({ success: true, message: 'Category updated.', data: cat });
 });
 

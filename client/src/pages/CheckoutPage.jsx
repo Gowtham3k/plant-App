@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, CreditCard, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { MapPin, CreditCard, CheckCircle2, ShieldAlert, Tag, Gift } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
 import { usePageTransition } from '../context/PageTransitionContext';
@@ -32,9 +32,51 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [upiId, setUpiId] = useState('gardener@upi');
   const [cardLast4, setCardLast4] = useState('4242');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState('');
+  const [isGift, setIsGift] = useState(false);
+  const [giftMessage, setGiftMessage] = useState('');
   const [processing, setProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+
+  const subtotal = Number(cart.subtotal || 0);
+  const promoDiscount =
+    appliedPromo === 'GREEN10'
+      ? Math.round(subtotal * 0.1)
+      : appliedPromo === 'WELCOME50' && subtotal >= 499
+      ? 50
+      : appliedPromo === 'FRIEND50' && subtotal >= 399
+      ? 50
+      : appliedPromo === 'PLANT100' && subtotal >= 999
+      ? 100
+      : 0;
+  const discountedSubtotal = Math.max(0, subtotal - promoDiscount);
+  const effectiveDelivery = discountedSubtotal >= 999 ? 0 : 79;
+  const effectiveTotal = discountedSubtotal + effectiveDelivery;
+
+  const handleApplyPromo = () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) return;
+    if (code === 'GREEN10') {
+      setAppliedPromo('GREEN10');
+      showToast('GREEN10 applied: 10% off!');
+    } else if (code === 'WELCOME50') {
+      if (subtotal < 499) return showToast('WELCOME50 requires minimum ₹499 subtotal.', 'error');
+      setAppliedPromo('WELCOME50');
+      showToast('WELCOME50 applied: ₹50 off!');
+    } else if (code === 'FRIEND50') {
+      if (subtotal < 399) return showToast('FRIEND50 requires minimum ₹399 subtotal.', 'error');
+      setAppliedPromo('FRIEND50');
+      showToast('FRIEND50 referral applied: ₹50 off!');
+    } else if (code === 'PLANT100') {
+      if (subtotal < 999) return showToast('PLANT100 requires minimum ₹999 subtotal.', 'error');
+      setAppliedPromo('PLANT100');
+      showToast('PLANT100 applied: ₹100 off!');
+    } else {
+      showToast('Invalid promo code. Try GREEN10, WELCOME50, FRIEND50, or PLANT100.', 'error');
+    }
+  };
 
   useEffect(() => {
     if (!user) {
@@ -82,7 +124,8 @@ export default function CheckoutPage() {
       if (paymentMethod === 'UPI' || paymentMethod === 'CARD') {
         const sessionRes = await api.post('/payments/create-session', {
           method: paymentMethod,
-          amount: cart.totalPrice,
+          amount: effectiveTotal,
+          promoCode: appliedPromo,
         });
         const sessionPaymentId = sessionRes.data.data.paymentId;
 
@@ -111,6 +154,8 @@ export default function CheckoutPage() {
         },
         paymentMethod,
         paymentId,
+        promoCode: appliedPromo,
+        giftMessage: isGift ? giftMessage.trim() : '',
       });
 
       setConfirmedOrder(orderRes.data.data);
@@ -330,18 +375,77 @@ export default function CheckoutPage() {
               ))}
             </div>
 
+            <div className="rounded-2xl border border-emerald-100 bg-cream p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Tag className="h-4 w-4 text-leaf" />
+                <input
+                  type="text"
+                  placeholder="Promo code (GREEN10, WELCOME50, PLANT100)"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs uppercase outline-none focus:border-leaf"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyPromo}
+                  className="rounded-xl bg-forest px-4 py-2 text-xs font-bold text-white hover:bg-leaf"
+                >
+                  Apply
+                </button>
+                {appliedPromo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedPromo('');
+                      setPromoInput('');
+                    }}
+                    className="text-xs font-bold text-rose-600 hover:underline"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-forest cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isGift}
+                  onChange={(e) => setIsGift(e.target.checked)}
+                  className="rounded border-emerald-300 text-leaf"
+                />
+                <Gift className="h-3.5 w-3.5 text-leaf" />
+                Send as a gift (add a personal plant note)
+              </label>
+              {isGift && (
+                <input
+                  type="text"
+                  maxLength={250}
+                  placeholder="Write your gift message here..."
+                  value={giftMessage}
+                  onChange={(e) => setGiftMessage(e.target.value)}
+                  className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs outline-none focus:border-leaf"
+                />
+              )}
+            </div>
+
             <div className="border-t border-emerald-100 pt-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>₹{cart.subtotal}</span>
+                <span>₹{subtotal}</span>
               </div>
+              {promoDiscount > 0 && (
+                <div className="flex justify-between text-emerald-700 font-semibold">
+                  <span>Promo ({appliedPromo})</span>
+                  <span>-₹{promoDiscount}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Delivery</span>
-                <span>{cart.deliveryCharge === 0 ? 'FREE' : `₹${cart.deliveryCharge}`}</span>
+                <span>{effectiveDelivery === 0 ? 'FREE' : `₹${effectiveDelivery}`}</span>
               </div>
               <div className="flex justify-between text-lg font-extrabold text-forest">
                 <span>Total</span>
-                <span>₹{cart.totalPrice}</span>
+                <span>₹{effectiveTotal}</span>
               </div>
             </div>
 

@@ -1,19 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import api from '../../services/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Leaf,
   ShoppingBag,
   Heart,
+  Bell,
   User,
   Menu,
   X,
-  Sparkles,
   ChevronDown,
-  Droplets,
-  Sunrise,
   Sun,
-  Sunset,
   Moon,
   Volume2,
   VolumeX,
@@ -24,10 +22,8 @@ import { TransitionLink, usePageTransition } from '../../context/PageTransitionC
 import GreenBuddyLogo from '../brand/GreenBuddyLogo';
 
 const CONSERVATORY_MOODS = [
-  { id: 'dawn', label: 'Dawn Mist', short: 'Dawn', icon: Sunrise },
   { id: 'noon', label: 'Sunlit Noon', short: 'Noon', icon: Sun },
-  { id: 'golden', label: 'Golden Hour', short: 'Golden', icon: Sunset },
-  { id: 'moonlight', label: 'Moonlight Fireflies', short: 'Moon', icon: Moon },
+  { id: 'moonlight', label: 'Night Mode', short: 'Night', icon: Moon },
 ];
 
 const DROPDOWN_COLLECTIONS = [
@@ -46,12 +42,8 @@ export default function Navbar() {
     wishlist,
     cartIconRef,
     cartBounce,
-    reducedMotion,
-    setReducedMotion,
     gardenMood,
     setGardenMood,
-    mistActive,
-    triggerMist,
     audioEnabled,
     toggleAudio,
     setCommandOpen,
@@ -62,6 +54,40 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [hoveredNav, setHoveredNav] = useState(null);
+  const [collections, setCollections] = useState(DROPDOWN_COLLECTIONS);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    api
+      .get('/notifications')
+      .then((res) => {
+        setNotifications((res.data?.data || []).slice(0, 6));
+        setUnreadCount(res.data?.unreadCount || 0);
+      })
+      .catch(() => {});
+  }, [user, location.pathname]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/categories')
+      .then((res) => {
+        if (!active) return;
+        const names = (res.data?.data || []).map((c) => c.name).filter(Boolean);
+        if (names.length > 0) setCollections(names);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
 
   const navLinks = [
     { to: '/shop', label: 'Garden Home', transition: 'homeToShop' },
@@ -148,7 +174,7 @@ export default function Navbar() {
                   transition={{ duration: 0.18 }}
                   className="absolute left-0 top-full mt-2 w-56 rounded-2xl border border-emerald-100 bg-white/95 p-2 shadow-xl backdrop-blur-lg"
                 >
-                  {DROPDOWN_COLLECTIONS.map((col) => (
+                  {collections.map((col) => (
                     <TransitionLink
                       key={col}
                       to={`/plants?category=${encodeURIComponent(col)}`}
@@ -181,13 +207,13 @@ export default function Navbar() {
             </kbd>
           </button>
 
-          {/* Single-Click Cycling Time-of-Day Pill */}
+          {/* Single-Click Noon / Night Pill */}
           {(() => {
             const currentIdx = Math.max(
               0,
               CONSERVATORY_MOODS.findIndex((m) => m.id === gardenMood)
             );
-            const activeMood = CONSERVATORY_MOODS[currentIdx] || CONSERVATORY_MOODS[1];
+            const activeMood = CONSERVATORY_MOODS[currentIdx] || CONSERVATORY_MOODS[0];
             const nextMood = CONSERVATORY_MOODS[(currentIdx + 1) % CONSERVATORY_MOODS.length];
             const ActiveIcon = activeMood.icon;
             return (
@@ -214,21 +240,6 @@ export default function Navbar() {
             );
           })()}
 
-          {/* Mist Glasshouse Interactive Effect */}
-          <button
-            type="button"
-            onClick={triggerMist}
-            title="Mist Glasshouse"
-            className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-              mistActive
-                ? 'border-sky-300 bg-sky-50 text-sky-800 shadow-[0_0_12px_rgba(56,189,248,0.3)]'
-                : 'border-emerald-200 bg-white/85 text-forest hover:bg-mint/60'
-            }`}
-          >
-            <Droplets className={`h-3.5 w-3.5 ${mistActive ? 'animate-bounce text-sky-600' : 'text-leaf'}`} />
-            <span>{mistActive ? 'Misting...' : 'Mist'}</span>
-          </button>
-
           {/* Ambient Soundscape Toggle */}
           <button
             type="button"
@@ -243,18 +254,68 @@ export default function Navbar() {
             {audioEnabled ? <Volume2 className="h-3.5 w-3.5 text-leaf" /> : <VolumeX className="h-3.5 w-3.5" />}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setReducedMotion(!reducedMotion)}
-            className={`hidden sm:inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold border transition ${
-              reducedMotion
-                ? 'border-slate-300 bg-white text-slate-600'
-                : 'border-emerald-200 bg-mint/60 text-forest'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {reducedMotion ? 'Calm Mode' : 'Live Garden'}
-          </button>
+          {user && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                className="relative rounded-xl p-2 text-forest hover:bg-mint/60 transition"
+                aria-label="Notifications"
+              >
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              <AnimatePresence>
+                {notifOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                    className="absolute right-0 top-full mt-2 w-72 rounded-2xl border border-emerald-100 bg-white p-3 shadow-xl z-50"
+                  >
+                    <div className="mb-2 flex items-center justify-between border-b border-emerald-50 pb-2">
+                      <span className="text-xs font-extrabold text-forest">Notifications</span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await api.put('/notifications/read-all').catch(() => {});
+                            setUnreadCount(0);
+                            setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+                          }}
+                          className="text-[11px] font-bold text-leaf hover:underline"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    {notifications.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-slate-400">No notifications yet.</p>
+                    ) : (
+                      <div className="max-h-64 space-y-2 overflow-y-auto">
+                        {notifications.map((n) => (
+                          <div
+                            key={n._id}
+                            className={`rounded-xl p-2.5 text-xs ${
+                              n.isRead ? 'bg-cream/60 text-slate-600' : 'bg-mint/50 text-forest font-semibold'
+                            }`}
+                          >
+                            <p className="font-bold">{n.title}</p>
+                            <p className="mt-0.5 text-[11px] opacity-80">{n.message}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
 
           <TransitionLink
             to="/wishlist"
@@ -352,7 +413,7 @@ export default function Navbar() {
                     0,
                     CONSERVATORY_MOODS.findIndex((m) => m.id === gardenMood)
                   );
-                  const current = CONSERVATORY_MOODS[idx] || CONSERVATORY_MOODS[1];
+                  const current = CONSERVATORY_MOODS[idx] || CONSERVATORY_MOODS[0];
                   const next = CONSERVATORY_MOODS[(idx + 1) % CONSERVATORY_MOODS.length];
                   const Icon = current.icon;
                   return (
@@ -368,11 +429,11 @@ export default function Navbar() {
                 })()}
                 <button
                   type="button"
-                  onClick={triggerMist}
-                  className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800"
+                  onClick={toggleAudio}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-cream px-3 py-1 text-[11px] font-bold text-forest"
                 >
-                  <Droplets className="h-3 w-3" />
-                  Mist Glasshouse
+                  {audioEnabled ? <Volume2 className="h-3 w-3 text-leaf" /> : <VolumeX className="h-3 w-3 text-slate-500" />}
+                  {audioEnabled ? 'Sound On' : 'Sound Off'}
                 </button>
               </div>
 
