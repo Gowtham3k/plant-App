@@ -42,6 +42,7 @@ export default function Navbar() {
     wishlist,
     cartIconRef,
     cartBounce,
+    reducedMotion,
     gardenMood,
     setGardenMood,
     audioEnabled,
