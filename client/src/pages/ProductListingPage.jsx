@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, SlidersHorizontal, ChevronDown, Palette, Gauge } from 'lucide-react';
+import { Search, SlidersHorizontal, ChevronDown, Palette, Gauge, Scale, X } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/shop/ProductCard';
@@ -29,6 +29,20 @@ export default function ProductListingPage() {
   const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
   const [sort, setSort] = useState(searchParams.get('sort') || 'popular');
   const [careNeedle, setCareNeedle] = useState(50); // 0=Low-Maintenance, 50=Balanced, 100=Collector
+  const [compareList, setCompareList] = useState([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  const toggleCompare = (prod) => {
+    setCompareList((prev) => {
+      if (prev.some((p) => p._id === prod._id)) {
+        return prev.filter((p) => p._id !== prod._id);
+      }
+      if (prev.length >= 2) {
+        return [prev[1], prod];
+      }
+      return [...prev, prod];
+    });
+  };
 
   useEffect(() => {
     api.get('/categories').then((res) => setCategories(res.data.data || [])).catch(() => {});
@@ -353,9 +367,26 @@ export default function ProductListingPage() {
                   return (
                     <div key={shelfIdx} className="space-y-4">
                       <motion.div layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                        {shelfItems.map((p, idx) => (
-                          <ProductCard key={p._id} product={p} index={shelfIdx * 4 + idx} />
-                        ))}
+                        {shelfItems.map((p, idx) => {
+                          const isCompared = compareList.some((c) => c._id === p._id);
+                          return (
+                            <div key={p._id} className="space-y-1.5">
+                              <ProductCard product={p} index={shelfIdx * 4 + idx} />
+                              <button
+                                type="button"
+                                onClick={() => toggleCompare(p)}
+                                className={`flex w-full items-center justify-center gap-1.5 rounded-xl border py-1.5 text-[11px] font-bold transition ${
+                                  isCompared
+                                    ? 'border-forest bg-forest text-white'
+                                    : 'border-emerald-100 bg-white text-forest hover:bg-mint/50'
+                                }`}
+                              >
+                                <Scale className="h-3 w-3" />
+                                {isCompared ? 'Selected for Compare' : 'Compare Plant'}
+                              </button>
+                            </div>
+                          );
+                        })}
                       </motion.div>
                       <div className="wooden-nursery-shelf h-3.5 w-full rounded-full opacity-90" />
                     </div>
@@ -379,6 +410,97 @@ export default function ProductListingPage() {
           )}
         </>
       )}
+
+      {/* Floating Compare Bar */}
+      {compareList.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-emerald-200 bg-forest px-5 py-2.5 text-xs font-bold text-white shadow-xl">
+          <span>{compareList.length}/2 selected</span>
+          {compareList.length === 2 && (
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              className="rounded-full bg-amber-400 px-3.5 py-1 text-[#07130E] font-extrabold hover:bg-amber-300"
+            >
+              Compare Now
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setCompareList([])}
+            className="text-emerald-200 hover:text-white"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {/* Side-by-Side Compare Modal */}
+      <AnimatePresence>
+        {compareOpen && compareList.length === 2 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 12 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 12 }}
+              className="w-full max-w-2xl rounded-3xl border border-emerald-100 bg-white p-6 shadow-2xl"
+            >
+              <div className="mb-4 flex items-center justify-between border-b border-emerald-100 pb-3">
+                <h2 className="font-display text-xl font-extrabold text-forest">
+                  Side-by-Side Plant Comparison
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(false)}
+                  className="rounded-full p-1.5 text-slate-500 hover:bg-mint"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="overflow-x-auto text-xs">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="border-b border-emerald-100">
+                      <th className="py-2 text-left text-slate-500">Attribute</th>
+                      {compareList.map((p) => (
+                        <th key={p._id} className="py-2 px-3 text-left font-bold text-forest">
+                          {p.name}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-50">
+                    {[
+                      ['Price', (p) => `₹${p.price}`],
+                      ['Category', (p) => p.category],
+                      ['Environment', (p) => p.environment],
+                      ['Sunlight', (p) => p.sunlight || 'Bright indirect'],
+                      ['Watering', (p) => p.wateringFrequency || 'Every 4-6 days'],
+                      ['Height', (p) => p.height || '30 - 45 cm'],
+                      ['Pot Size', (p) => p.potSize || '6 inch Pot'],
+                      ['Rating', (p) => `★ ${p.rating}`],
+                      ['Stock', (p) => (p.stock > 0 ? `${p.stock} available` : 'Out of stock')],
+                    ].map(([label, fn]) => (
+                      <tr key={label}>
+                        <td className="py-2 font-semibold text-slate-500">{label}</td>
+                        {compareList.map((p) => (
+                          <td key={p._id} className="py-2 px-3 font-medium text-forest capitalize">
+                            {fn(p)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -34,6 +34,7 @@ export default function CheckoutPage() {
   const [cardLast4, setCardLast4] = useState('4242');
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState('');
+  const [promoDiscount, setPromoDiscount] = useState(0);
   const [isGift, setIsGift] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const [processing, setProcessing] = useState(false);
@@ -41,40 +42,20 @@ export default function CheckoutPage() {
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
   const subtotal = Number(cart.subtotal || 0);
-  const promoDiscount =
-    appliedPromo === 'GREEN10'
-      ? Math.round(subtotal * 0.1)
-      : appliedPromo === 'WELCOME50' && subtotal >= 499
-      ? 50
-      : appliedPromo === 'FRIEND50' && subtotal >= 399
-      ? 50
-      : appliedPromo === 'PLANT100' && subtotal >= 999
-      ? 100
-      : 0;
   const discountedSubtotal = Math.max(0, subtotal - promoDiscount);
   const effectiveDelivery = discountedSubtotal >= 999 ? 0 : 79;
   const effectiveTotal = discountedSubtotal + effectiveDelivery;
 
-  const handleApplyPromo = () => {
+  const handleApplyPromo = async () => {
     const code = promoInput.trim().toUpperCase();
     if (!code) return;
-    if (code === 'GREEN10') {
-      setAppliedPromo('GREEN10');
-      showToast('GREEN10 applied: 10% off!');
-    } else if (code === 'WELCOME50') {
-      if (subtotal < 499) return showToast('WELCOME50 requires minimum ₹499 subtotal.', 'error');
-      setAppliedPromo('WELCOME50');
-      showToast('WELCOME50 applied: ₹50 off!');
-    } else if (code === 'FRIEND50') {
-      if (subtotal < 399) return showToast('FRIEND50 requires minimum ₹399 subtotal.', 'error');
-      setAppliedPromo('FRIEND50');
-      showToast('FRIEND50 referral applied: ₹50 off!');
-    } else if (code === 'PLANT100') {
-      if (subtotal < 999) return showToast('PLANT100 requires minimum ₹999 subtotal.', 'error');
-      setAppliedPromo('PLANT100');
-      showToast('PLANT100 applied: ₹100 off!');
-    } else {
-      showToast('Invalid promo code. Try GREEN10, WELCOME50, FRIEND50, or PLANT100.', 'error');
+    try {
+      const res = await api.post('/promos/validate', { code, subtotal });
+      setAppliedPromo(res.data.data.code);
+      setPromoDiscount(Number(res.data.data.discountAmount || 0));
+      showToast(`${res.data.data.code} applied: ₹${res.data.data.discountAmount} off!`);
+    } catch (err) {
+      showToast(err.message || 'Invalid promo code.', 'error');
     }
   };
 
@@ -397,6 +378,7 @@ export default function CheckoutPage() {
                     type="button"
                     onClick={() => {
                       setAppliedPromo('');
+                      setPromoDiscount(0);
                       setPromoInput('');
                     }}
                     className="text-xs font-bold text-rose-600 hover:underline"

@@ -24,5 +24,6 @@ router.post(
 router.get('/my-orders', ord.getMyOrders);
 router.get('/:id', ord.getOrderById);
 router.put('/:id/cancel', ord.cancelOrder);
+router.put('/:id/replacement', ord.requestReplacement);
 
 module.exports = router;

@@ -4,25 +4,17 @@ const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const Payment = require('../models/Payment');
 const Notification = require('../models/Notification');
+const { resolvePromoDiscount } = require('./promoController');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 
-const PROMO_RULES = {
-  GREEN10: (subtotal) => Math.round(subtotal * 0.1),
-  WELCOME50: (subtotal) => (subtotal >= 499 ? 50 : 0),
-  FRIEND50: (subtotal) => (subtotal >= 399 ? 50 : 0),
-  PLANT100: (subtotal) => (subtotal >= 999 ? 100 : 0),
-};
-
-function computeOrderTotals(subtotal, promoCodeRaw) {
-  const code = String(promoCodeRaw || '').trim().toUpperCase();
-  const discountFn = PROMO_RULES[code];
-  const discountAmount = discountFn ? Math.min(subtotal, discountFn(subtotal)) : 0;
+async function computeOrderTotals(subtotal, promoCodeRaw) {
+  const { promoCode, discountAmount } = await resolvePromoDiscount(subtotal, promoCodeRaw);
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const deliveryCharge = discountedSubtotal >= 999 ? 0 : 79;
   const totalAmount = discountedSubtotal + deliveryCharge;
   return {
-    promoCode: discountAmount > 0 ? code : '',
+    promoCode,
     discountAmount,
     deliveryCharge,
     totalAmount,
@@ -42,7 +34,7 @@ const createPaymentSession = asyncHandler(async (req, res) => {
   }
 
   const subtotal = validItems.reduce((s, i) => s + i.productId.price * i.quantity, 0);
-  const { totalAmount: computedTotal } = computeOrderTotals(subtotal, promoCode);
+  const { totalAmount: computedTotal } = await computeOrderTotals(subtotal, promoCode);
 
   if (amount !== undefined && Number(amount) !== computedTotal) {
     throw new ApiError(400, 'Payment amount mismatch with cart total.');
@@ -130,7 +122,7 @@ const createOrder = asyncHandler(async (req, res) => {
     discountAmount,
     deliveryCharge,
     totalAmount,
-  } = computeOrderTotals(subtotal, promoCode);
+  } = await computeOrderTotals(subtotal, promoCode);
 
   let paymentStatus = 'pending';
   let linkedPaymentId = null;
@@ -273,6 +265,39 @@ const cancelOrder = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Order cancelled.', data: order });
 });
 
+const requestReplacement = asyncHandler(async (req, res) => {
+  const reason = String(req.body.reason || '').trim();
+  if (reason.length < 5) {
+    throw new ApiError(400, 'Please describe the issue (at least 5 characters).');
+  }
+  const order = await Order.findOne({ _id: req.params.id, userId: req.user._id });
+  if (!order) throw new ApiError(404, 'Order not found.');
+  if (order.orderStatus !== 'Delivered') {
+    throw new ApiError(400, 'Replacement can only be requested for delivered orders.');
+  }
+
+  order.replacementRequest = {
+    requested: true,
+    reason: reason.slice(0, 400),
+    status: 'requested',
+    requestedAt: new Date(),
+  };
+  order.statusHistory.push({
+    status: 'Replacement Requested',
+    note: reason.slice(0, 200),
+  });
+  await order.save();
+
+  await Notification.create({
+    userId: req.user._id,
+    title: `Replacement Requested (${order.orderNumber})`,
+    message: 'Our nursery team has received your replacement request and will review it soon.',
+    type: 'order',
+  });
+
+  res.json({ success: true, message: 'Replacement request submitted.', data: order });
+});
+
 module.exports = {
   createPaymentSession,
   verifyPayment,
@@ -280,4 +305,5 @@ module.exports = {
   getMyOrders,
   getOrderById,
   cancelOrder,
+  requestReplacement,
 };

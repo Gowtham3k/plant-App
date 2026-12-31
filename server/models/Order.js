@@ -54,6 +54,12 @@ const orderSchema = new mongoose.Schema(
         timestamp: { type: Date, default: Date.now },
       },
     ],
+    replacementRequest: {
+      requested: { type: Boolean, default: false },
+      reason: { type: String, default: '', maxlength: 400 },
+      status: { type: String, enum: ['none', 'requested', 'approved', 'resolved'], default: 'none' },
+      requestedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

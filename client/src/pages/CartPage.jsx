@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trash2, ShoppingBag, ArrowRight, PackageCheck, Leaf } from 'lucide-react';
+import { Trash2, ShoppingBag, ArrowRight, PackageCheck, Leaf, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { TransitionLink, usePageTransition } from '../context/PageTransitionContext';
 import { CartLoadingState } from '../components/animations/BotanicalStates';
@@ -26,7 +26,7 @@ function AnimatedPrice({ value }) {
 }
 
 export default function CartPage() {
-  const { user, cart, fetchCartAndWishlist, updateCartItem, removeCartItem, showToast } = useStore();
+  const { user, cart, fetchCartAndWishlist, updateCartItem, removeCartItem, toggleWishlist, isWishlisted, showToast } = useStore();
   const { navigateWithTransition } = usePageTransition();
   const [loading, setLoading] = useState(true);
 
@@ -159,6 +159,26 @@ export default function CartPage() {
                           +
                         </motion.button>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            if (!isWishlisted(prod._id)) {
+                              await toggleWishlist(prod._id);
+                            }
+                            await removeCartItem(item._id);
+                            showToast('Moved to Wishlist!');
+                          } catch (err) {
+                            showToast(err.message || 'Could not move to wishlist.', 'error');
+                          }
+                        }}
+                        title="Save for Later (Move to Wishlist)"
+                        className="rounded-xl p-2 text-forest hover:bg-mint/60 transition"
+                        aria-label="Move to wishlist"
+                      >
+                        <Heart className="h-4 w-4" />
+                      </button>
 
                       <motion.button
                         whileHover={{ rotate: 10 }}

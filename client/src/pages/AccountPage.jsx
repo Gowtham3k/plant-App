@@ -71,11 +71,25 @@ export default function AccountPage() {
       return {};
     }
   });
+  const [onlyWaterDue, setOnlyWaterDue] = useState(false);
 
   const referralCode = 'FRIEND50';
 
+  const getWateringInfo = (plantName) => {
+    const entry = wateredMap[plantName];
+    const lastMs = typeof entry === 'object' && entry?.ts ? entry.ts : null;
+    if (!lastMs) return { dueToday: true, label: 'Needs watering check' };
+    const daysSince = Math.floor((Date.now() - lastMs) / (1000 * 60 * 60 * 24));
+    const daysLeft = 3 - daysSince;
+    if (daysLeft <= 0) return { dueToday: true, label: `Due today (last: ${entry.date})` };
+    return { dueToday: false, label: `Due in ${daysLeft}d (last: ${entry.date})` };
+  };
+
   const markPlantWatered = (plantKey) => {
-    const next = { ...wateredMap, [plantKey]: new Date().toLocaleDateString() };
+    const next = {
+      ...wateredMap,
+      [plantKey]: { date: new Date().toLocaleDateString(), ts: Date.now() },
+    };
     setWateredMap(next);
     try {
       localStorage.setItem('gb_garden_watered', JSON.stringify(next));
@@ -492,9 +506,20 @@ export default function AccountPage() {
             <div>
               <h2 className="font-display text-xl font-bold text-forest">My Garden &amp; Care Tracker</h2>
               <p className="text-xs text-slate-500">
-                Track watering schedules for plants from your orders.
+                Track 3-day watering schedules for plants from your orders.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setOnlyWaterDue((v) => !v)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                onlyWaterDue
+                  ? 'bg-forest text-white'
+                  : 'border border-emerald-200 bg-cream text-forest hover:bg-mint'
+              }`}
+            >
+              {onlyWaterDue ? 'Showing: Needs Water Today' : 'Filter: Needs Water Today'}
+            </button>
           </div>
           {myOrders.length === 0 ? (
             <p className="text-xs text-slate-500 py-4">
@@ -505,8 +530,9 @@ export default function AccountPage() {
               {myOrders
                 .flatMap((o) => o.items || [])
                 .filter((item, idx, arr) => arr.findIndex((x) => x.name === item.name) === idx)
+                .filter((plant) => !onlyWaterDue || getWateringInfo(plant.name).dueToday)
                 .map((plant) => {
-                  const lastWatered = wateredMap[plant.name];
+                  const info = getWateringInfo(plant.name);
                   return (
                     <div
                       key={plant.name}
@@ -520,8 +546,8 @@ export default function AccountPage() {
                         />
                         <div className="min-w-0">
                           <p className="truncate font-bold text-forest">{plant.name}</p>
-                          <p className="text-[11px] text-slate-500">
-                            {lastWatered ? `Watered: ${lastWatered}` : 'Needs watering check'}
+                          <p className={`text-[11px] ${info.dueToday ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
+                            {info.label}
                           </p>
                         </div>
                       </div>

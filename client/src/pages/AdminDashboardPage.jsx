@@ -26,6 +26,7 @@ import {
   Download,
   Star,
   Mail,
+  Tag,
 } from 'lucide-react';
 import api from '../services/api';
 import { useStore } from '../context/StoreContext';
@@ -79,6 +80,7 @@ const TABS = [
   { id: 'categories', label: 'Categories', icon: Layers },
   { id: 'customers', label: 'Customers', icon: Users },
   { id: 'enquiries', label: 'Enquiries', icon: Mail },
+  { id: 'promos', label: 'Promos & Banner', icon: Tag },
 ];
 
 export default function AdminDashboardPage() {
@@ -95,6 +97,13 @@ export default function AdminDashboardPage() {
   const [categories, setCategories] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
+  const [promos, setPromos] = useState([]);
+  const [newPromo, setNewPromo] = useState({ code: '', type: 'percent', value: '10', minSubtotal: '0' });
+  const [storeConfig, setStoreConfig] = useState({ announcementText: '', announcementActive: false });
+  const [orderSearch, setOrderSearch] = useState('');
+  const [plantSearch, setPlantSearch] = useState('');
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [customerOrders, setCustomerOrders] = useState([]);
   const [custSearch, setCustSearch] = useState('');
   const [activeBay, setActiveBay] = useState(GREENHOUSE_BAYS[0]);
   const [syncing, setSyncing] = useState(false);
@@ -183,13 +192,15 @@ export default function AdminDashboardPage() {
     }
     setLoading(true);
     try {
-      const [dashRes, ordRes, prodRes, catRes, custRes, enqRes] = await Promise.all([
+      const [dashRes, ordRes, prodRes, catRes, custRes, enqRes, promoRes, cfgRes] = await Promise.all([
         api.get('/admin/dashboard'),
         api.get('/admin/orders', { params: orderFilter !== 'All' ? { status: orderFilter } : {} }),
         api.get('/products', { params: { limit: 48 } }),
         api.get('/categories'),
         api.get('/admin/customers', { params: custSearch ? { search: custSearch } : {} }),
         api.get('/admin/enquiries'),
+        api.get('/admin/promos'),
+        api.get('/store-config'),
       ]);
       setDashboard(dashRes.data.data);
       setOrders(ordRes.data.data || []);
@@ -197,6 +208,8 @@ export default function AdminDashboardPage() {
       setCategories(catRes.data.data || []);
       setCustomers(custRes.data.data || []);
       setEnquiries(enqRes.data.data || []);
+      setPromos(promoRes.data.data || []);
+      if (cfgRes.data?.data) setStoreConfig(cfgRes.data.data);
     } catch (err) {
       showToast(err.message || 'Unable to load admin console data.', 'error');
     } finally {
@@ -398,6 +411,67 @@ export default function AdminDashboardPage() {
       loadAllAdminData();
     } catch (err) {
       showToast(err.message || 'Failed to delete enquiry.', 'error');
+    }
+  };
+
+  const handleReplacementStatus = async (orderId, status) => {
+    try {
+      await api.put(`/admin/orders/${orderId}/replacement`, { status });
+      showToast(`Replacement ${status}.`);
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Replacement update failed.', 'error');
+    }
+  };
+
+  const handleOpenCustomerOrders = async (customer) => {
+    setSelectedCustomer(customer);
+    try {
+      const res = await api.get(`/admin/customers/${customer._id}/orders`);
+      setCustomerOrders(res.data.data || []);
+    } catch {
+      setCustomerOrders([]);
+    }
+  };
+
+  const handleCreatePromo = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/admin/promos', newPromo);
+      showToast('Promo code created.');
+      setNewPromo({ code: '', type: 'percent', value: '10', minSubtotal: '0' });
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to create promo.', 'error');
+    }
+  };
+
+  const handleTogglePromo = async (id) => {
+    try {
+      await api.put(`/admin/promos/${id}/toggle`);
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to toggle promo.', 'error');
+    }
+  };
+
+  const handleDeletePromo = async (id) => {
+    try {
+      await api.delete(`/admin/promos/${id}`);
+      showToast('Promo deleted.');
+      loadAllAdminData();
+    } catch (err) {
+      showToast(err.message || 'Failed to delete promo.', 'error');
+    }
+  };
+
+  const handleSaveStoreConfig = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put('/admin/store-config', storeConfig);
+      showToast('Announcement banner updated!');
+    } catch (err) {
+      showToast(err.message || 'Failed to update banner.', 'error');
     }
   };
 
@@ -650,6 +724,34 @@ export default function AdminDashboardPage() {
                 transition={{ duration: 0.25 }}
                 className="space-y-6"
               >
+                {((totals.lowStockCount || 0) > 0 ||
+                  orders.filter((o) => o.orderStatus === 'Placed').length > 0) && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs text-amber-200">
+                    <div className="flex items-center gap-2 font-bold">
+                      <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0" />
+                      <span>
+                        Action Needed: {orders.filter((o) => o.orderStatus === 'Placed').length} pending orders &bull;{' '}
+                        {totals.lowStockCount || 0} low-stock plants (≤ 5)
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setTab('orders')}
+                        className="rounded-full bg-amber-400 px-3 py-1 font-extrabold text-[#07130E]"
+                      >
+                        View Orders
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('inventory')}
+                        className="rounded-full border border-amber-300/40 px-3 py-1 font-bold text-amber-200"
+                      >
+                        Restock
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {/* Top 4 Admin KPI Cards with Animated Rolling Counters & Live Sparklines */}
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {[
@@ -956,6 +1058,13 @@ export default function AdminDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-2xl font-bold text-white">Order Fulfillment</h2>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Search order # or customer..."
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    className="rounded-full border border-emerald-400/20 bg-[#0B1D15] px-3 py-1 text-xs text-white outline-none"
+                  />
                   <button
                     type="button"
                     onClick={() =>
@@ -1000,7 +1109,17 @@ export default function AdminDashboardPage() {
                     No orders match filter &ldquo;{orderFilter}&rdquo;.
                   </div>
                 ) : (
-                  orders.map((ord) => (
+                  orders
+                    .filter((ord) => {
+                      const q = orderSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        String(ord.orderNumber || '').toLowerCase().includes(q) ||
+                        String(ord.userId?.name || '').toLowerCase().includes(q) ||
+                        String(ord.userId?.email || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((ord) => (
                     <div
                       key={ord._id}
                       className="rounded-3xl border border-emerald-400/15 bg-[#0B1D15] p-5 text-xs space-y-3"
@@ -1036,10 +1155,73 @@ export default function AdminDashboardPage() {
                           </span>
                         ))}
                       </div>
+                      {ord.replacementRequest?.requested && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/25 bg-sky-950/30 px-3.5 py-2.5">
+                          <div>
+                            <span className="font-bold text-sky-300 uppercase">
+                              Replacement ({ord.replacementRequest.status}):{' '}
+                            </span>
+                            <span className="text-emerald-100">{ord.replacementRequest.reason}</span>
+                          </div>
+                          {ord.replacementRequest.status === 'requested' && (
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleReplacementStatus(ord._id, 'approved')}
+                                className="rounded-lg bg-sky-400 px-2.5 py-1 font-bold text-[#07130E]"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReplacementStatus(ord._id, 'resolved')}
+                                className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-[#07130E]"
+                              >
+                                Resolve
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
               </div>
+
+              {selectedCustomer && (
+                <div className="mt-4 rounded-3xl border border-amber-400/30 bg-[#0B1D15] p-5 text-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-white text-sm">
+                      Order History: {selectedCustomer.name} ({selectedCustomer.email})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCustomer(null)}
+                      className="rounded-lg px-2 py-1 text-emerald-200 hover:bg-emerald-950"
+                    >
+                      Close ×
+                    </button>
+                  </div>
+                  {customerOrders.length === 0 ? (
+                    <p className="text-emerald-200/60">No orders placed by this customer yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {customerOrders.map((co) => (
+                        <div
+                          key={co._id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#07130E] px-3.5 py-2.5"
+                        >
+                          <span className="font-bold text-white">{co.orderNumber}</span>
+                          <span className="text-emerald-200/70">
+                            {new Date(co.createdAt).toLocaleDateString()} • {co.orderStatus}
+                          </span>
+                          <span className="font-extrabold text-amber-300">₹{co.totalAmount}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1050,6 +1232,13 @@ export default function AdminDashboardPage() {
                   Plant Inventory ({products.length} SKUs)
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Search plants..."
+                    value={plantSearch}
+                    onChange={(e) => setPlantSearch(e.target.value)}
+                    className="rounded-full border border-emerald-400/20 bg-[#0B1D15] px-3.5 py-1.5 text-xs text-white outline-none"
+                  />
                   <button
                     type="button"
                     onClick={() =>
@@ -1165,7 +1354,16 @@ export default function AdminDashboardPage() {
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
-                {products.map((prod) => {
+                {products
+                  .filter((p) => {
+                    const q = plantSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      String(p.name || '').toLowerCase().includes(q) ||
+                      String(p.category || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((prod) => {
                   const isEditing = editingPlantId === prod._id;
                   return (
                     <div
@@ -1370,6 +1568,41 @@ export default function AdminDashboardPage() {
                   );
                 })}
               </div>
+
+              {selectedCustomer && (
+                <div className="mt-4 rounded-3xl border border-amber-400/30 bg-[#0B1D15] p-5 text-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-white text-sm">
+                      Order History: {selectedCustomer.name} ({selectedCustomer.email})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCustomer(null)}
+                      className="rounded-lg px-2 py-1 text-emerald-200 hover:bg-emerald-950"
+                    >
+                      Close ×
+                    </button>
+                  </div>
+                  {customerOrders.length === 0 ? (
+                    <p className="text-emerald-200/60">No orders placed by this customer yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {customerOrders.map((co) => (
+                        <div
+                          key={co._id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#07130E] px-3.5 py-2.5"
+                        >
+                          <span className="font-bold text-white">{co.orderNumber}</span>
+                          <span className="text-emerald-200/70">
+                            {new Date(co.createdAt).toLocaleDateString()} • {co.orderStatus}
+                          </span>
+                          <span className="font-extrabold text-amber-300">₹{co.totalAmount}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1528,6 +1761,41 @@ export default function AdminDashboardPage() {
                   );
                 })}
               </div>
+
+              {selectedCustomer && (
+                <div className="mt-4 rounded-3xl border border-amber-400/30 bg-[#0B1D15] p-5 text-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-white text-sm">
+                      Order History: {selectedCustomer.name} ({selectedCustomer.email})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCustomer(null)}
+                      className="rounded-lg px-2 py-1 text-emerald-200 hover:bg-emerald-950"
+                    >
+                      Close ×
+                    </button>
+                  </div>
+                  {customerOrders.length === 0 ? (
+                    <p className="text-emerald-200/60">No orders placed by this customer yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {customerOrders.map((co) => (
+                        <div
+                          key={co._id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#07130E] px-3.5 py-2.5"
+                        >
+                          <span className="font-bold text-white">{co.orderNumber}</span>
+                          <span className="text-emerald-200/70">
+                            {new Date(co.createdAt).toLocaleDateString()} • {co.orderStatus}
+                          </span>
+                          <span className="font-extrabold text-amber-300">₹{co.totalAmount}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1553,7 +1821,8 @@ export default function AdminDashboardPage() {
                 {customers.map((c) => (
                   <div
                     key={c._id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-[#0B1D15] px-4 py-3 text-xs"
+                    onClick={() => handleOpenCustomerOrders(c)}
+                    className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-[#0B1D15] px-4 py-3 text-xs hover:border-amber-300/40 transition"
                   >
                     <div>
                       <p className="font-bold text-white">
@@ -1577,6 +1846,41 @@ export default function AdminDashboardPage() {
                   </div>
                 ))}
               </div>
+
+              {selectedCustomer && (
+                <div className="mt-4 rounded-3xl border border-amber-400/30 bg-[#0B1D15] p-5 text-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-white text-sm">
+                      Order History: {selectedCustomer.name} ({selectedCustomer.email})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCustomer(null)}
+                      className="rounded-lg px-2 py-1 text-emerald-200 hover:bg-emerald-950"
+                    >
+                      Close ×
+                    </button>
+                  </div>
+                  {customerOrders.length === 0 ? (
+                    <p className="text-emerald-200/60">No orders placed by this customer yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {customerOrders.map((co) => (
+                        <div
+                          key={co._id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#07130E] px-3.5 py-2.5"
+                        >
+                          <span className="font-bold text-white">{co.orderNumber}</span>
+                          <span className="text-emerald-200/70">
+                            {new Date(co.createdAt).toLocaleDateString()} • {co.orderStatus}
+                          </span>
+                          <span className="font-extrabold text-amber-300">₹{co.totalAmount}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1653,6 +1957,125 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === 'promos' && (
+            <div className="space-y-6">
+              <div className="rounded-3xl border border-emerald-400/20 bg-[#0B1D15] p-5 space-y-3 text-xs">
+                <h2 className="font-display text-xl font-bold text-white">
+                  Storefront Announcement Banner
+                </h2>
+                <form onSubmit={handleSaveStoreConfig} className="flex flex-wrap items-center gap-3">
+                  <input
+                    placeholder="e.g., Monsoon Sale: Use GREEN10 for 10% off!"
+                    value={storeConfig.announcementText}
+                    onChange={(e) =>
+                      setStoreConfig({ ...storeConfig, announcementText: e.target.value })
+                    }
+                    className="flex-1 min-w-[220px] rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
+                  />
+                  <label className="flex items-center gap-2 font-bold text-emerald-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(storeConfig.announcementActive)}
+                      onChange={(e) =>
+                        setStoreConfig({ ...storeConfig, announcementActive: e.target.checked })
+                      }
+                    />
+                    Show on Storefront
+                  </label>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-emerald-400 px-4 py-2 font-extrabold text-[#07130E] hover:bg-emerald-300"
+                  >
+                    Save Banner
+                  </button>
+                </form>
+              </div>
+
+              <div className="space-y-4">
+                <h2 className="font-display text-xl font-bold text-white">
+                  Promo &amp; Coupon Manager ({promos.length} Custom)
+                </h2>
+                <form
+                  onSubmit={handleCreatePromo}
+                  className="grid gap-3 rounded-3xl border border-emerald-400/20 bg-[#0B1D15] p-5 sm:grid-cols-5 text-xs"
+                >
+                  <input
+                    required
+                    placeholder="Code (e.g. SAVE20)"
+                    value={newPromo.code}
+                    onChange={(e) => setNewPromo({ ...newPromo, code: e.target.value.toUpperCase() })}
+                    className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white uppercase outline-none"
+                  />
+                  <select
+                    value={newPromo.type}
+                    onChange={(e) => setNewPromo({ ...newPromo, type: e.target.value })}
+                    className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
+                  >
+                    <option value="percent">% Off</option>
+                    <option value="flat">Flat ₹ Off</option>
+                  </select>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    placeholder="Value"
+                    value={newPromo.value}
+                    onChange={(e) => setNewPromo({ ...newPromo, value: e.target.value })}
+                    className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Min Order (₹)"
+                    value={newPromo.minSubtotal}
+                    onChange={(e) => setNewPromo({ ...newPromo, minSubtotal: e.target.value })}
+                    className="rounded-xl border border-emerald-400/20 bg-[#07130E] px-3 py-2 text-white outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-amber-400 px-4 py-2 font-extrabold text-[#07130E] hover:bg-amber-300"
+                  >
+                    + Add Promo
+                  </button>
+                </form>
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                  {promos.map((p) => (
+                    <div
+                      key={p._id}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-[#0B1D15] p-3.5"
+                    >
+                      <div>
+                        <p className="font-mono text-sm font-extrabold text-white">{p.code}</p>
+                        <p className="text-emerald-200/70">
+                          {p.type === 'percent' ? `${p.value}% off` : `₹${p.value} off`} • Min ₹{p.minSubtotal}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePromo(p._id)}
+                          className={`rounded-lg px-2.5 py-1 font-bold ${
+                            p.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {p.active ? 'Active' : 'Paused'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePromo(p._id)}
+                          className="rounded-lg p-1.5 text-rose-300 hover:bg-rose-950/60"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </main>

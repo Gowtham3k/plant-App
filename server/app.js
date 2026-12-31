@@ -17,6 +17,8 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const contactRoutes = require('./routes/contactRoutes');
+const promoRoutes = require('./routes/promoRoutes');
+const { getStoreConfig } = require('./controllers/promoController');
 
 const MOBILE_APP_ORIGINS = [
   'https://localhost',
@@ -82,6 +84,8 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/promos', promoRoutes);
+app.get('/api/store-config', getStoreConfig);
 
 app.get('/privacy-policy', (_req, res) => {
   res.type('html').send(`<!DOCTYPE html>

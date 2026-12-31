@@ -50,6 +50,21 @@ export default function OrdersPage() {
     }
   };
 
+  const handleReplacementRequest = async (order) => {
+    const reason = window.prompt('Describe the issue (e.g., damaged pot or wilted leaves):');
+    if (!reason || reason.trim().length < 5) return;
+    setBusyId(order._id);
+    try {
+      await api.put(`/orders/${order._id}/replacement`, { reason: reason.trim() });
+      showToast('Replacement request submitted!');
+      loadOrders();
+    } catch (err) {
+      showToast(err.message || 'Could not submit replacement request.', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleReorder = async (order) => {
     setBusyId(order._id);
     try {
@@ -301,7 +316,7 @@ export default function OrdersPage() {
                   ))}
                 </div>
 
-                {(order.promoCode || order.giftMessage) && (
+                {(order.promoCode || order.giftMessage || order.replacementRequest?.requested) && (
                   <div className="mt-4 flex flex-wrap gap-2 text-xs">
                     {order.promoCode && (
                       <span className="rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700">
@@ -312,6 +327,11 @@ export default function OrdersPage() {
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 font-semibold text-amber-800">
                         <Gift className="h-3.5 w-3.5" />
                         Gift Note: {order.giftMessage}
+                      </span>
+                    )}
+                    {order.replacementRequest?.requested && (
+                      <span className="rounded-full bg-sky-50 px-3 py-1 font-semibold text-sky-800">
+                        Replacement: {order.replacementRequest.status}
                       </span>
                     )}
                   </div>
@@ -335,6 +355,16 @@ export default function OrdersPage() {
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reorder
                   </button>
+                  {order.orderStatus === 'Delivered' && !order.replacementRequest?.requested && (
+                    <button
+                      type="button"
+                      disabled={busyId === order._id}
+                      onClick={() => handleReplacementRequest(order)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-4 py-1.5 font-bold text-amber-900 hover:bg-amber-100 transition disabled:opacity-50"
+                    >
+                      Request Replacement
+                    </button>
+                  )}
                   {['Placed', 'Confirmed'].includes(order.orderStatus) && (
                     <button
                       type="button"

@@ -4,6 +4,8 @@ const Category = require('../models/Category');
 const Order = require('../models/Order');
 const Notification = require('../models/Notification');
 const ContactMessage = require('../models/ContactMessage');
+const PromoCode = require('../models/PromoCode');
+const StoreConfig = require('../models/StoreConfig');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -193,13 +195,94 @@ const deleteEnquiry = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Enquiry deleted.' });
 });
 
+const getCustomerOrders = asyncHandler(async (req, res) => {
+  const orders = await Order.find({ userId: req.params.id }).sort({ createdAt: -1 });
+  res.json({ success: true, data: orders });
+});
+
+const updateReplacementStatus = asyncHandler(async (req, res) => {
+  const { status } = req.body;
+  if (!['approved', 'resolved'].includes(status)) {
+    throw new ApiError(400, 'Invalid replacement status.');
+  }
+  const order = await Order.findById(req.params.id);
+  if (!order) throw new ApiError(404, 'Order not found.');
+  order.replacementRequest.status = status;
+  order.statusHistory.push({
+    status: `Replacement ${status}`,
+    note: `Replacement request marked ${status} by admin.`,
+  });
+  await order.save();
+
+  await Notification.create({
+    userId: order.userId,
+    title: `Replacement ${status} (${order.orderNumber})`,
+    message: `Your plant replacement request for order ${order.orderNumber} is now ${status}.`,
+    type: 'order',
+  });
+  res.json({ success: true, message: `Replacement marked ${status}.`, data: order });
+});
+
+const getPromos = asyncHandler(async (_req, res) => {
+  const promos = await PromoCode.find().sort({ createdAt: -1 });
+  res.json({ success: true, data: promos });
+});
+
+const createPromo = asyncHandler(async (req, res) => {
+  const code = String(req.body.code || '').trim().toUpperCase();
+  if (!code) throw new ApiError(400, 'Promo code is required.');
+  const exists = await PromoCode.findOne({ code });
+  if (exists) throw new ApiError(409, 'Promo code already exists.');
+  const promo = await PromoCode.create({
+    code,
+    type: req.body.type === 'flat' ? 'flat' : 'percent',
+    value: Number(req.body.value || 10),
+    minSubtotal: Number(req.body.minSubtotal || 0),
+    active: req.body.active !== false,
+  });
+  res.status(201).json({ success: true, message: 'Promo code created.', data: promo });
+});
+
+const togglePromo = asyncHandler(async (req, res) => {
+  const promo = await PromoCode.findById(req.params.id);
+  if (!promo) throw new ApiError(404, 'Promo code not found.');
+  promo.active = !promo.active;
+  await promo.save();
+  res.json({ success: true, data: promo });
+});
+
+const deletePromo = asyncHandler(async (req, res) => {
+  const promo = await PromoCode.findByIdAndDelete(req.params.id);
+  if (!promo) throw new ApiError(404, 'Promo code not found.');
+  res.json({ success: true, message: 'Promo deleted.' });
+});
+
+const updateStoreConfig = asyncHandler(async (req, res) => {
+  const cfg = await StoreConfig.findOneAndUpdate(
+    { key: 'global' },
+    {
+      announcementText: String(req.body.announcementText || '').trim().slice(0, 200),
+      announcementActive: Boolean(req.body.announcementActive),
+    },
+    { upsert: true, new: true }
+  );
+  res.json({ success: true, message: 'Store announcement updated.', data: cfg });
+});
+
 module.exports = {
   getDashboard,
   getOrders,
   updateOrderStatus,
   getCustomers,
+  getCustomerOrders,
   getSalesReport,
   getEnquiries,
   updateEnquiryStatus,
   deleteEnquiry,
+  updateReplacementStatus,
+  getPromos,
+  createPromo,
+  togglePromo,
+  deletePromo,
+  updateStoreConfig,
 };

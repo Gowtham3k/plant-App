@@ -59,6 +59,17 @@ export default function Navbar() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [announcement, setAnnouncement] = useState({ text: '', active: false });
+
+  useEffect(() => {
+    api
+      .get('/store-config')
+      .then((res) => {
+        const d = res.data?.data;
+        if (d) setAnnouncement({ text: d.announcementText || '', active: Boolean(d.announcementActive) });
+      })
+      .catch(() => {});
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!user) {
@@ -100,6 +111,11 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-100/80 bg-cream/85 backdrop-blur-lg">
+      {announcement.active && announcement.text && (
+        <div className="bg-forest px-4 py-1.5 text-center text-[11px] font-bold text-mint">
+          {announcement.text}
+        </div>
+      )}
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
         <TransitionLink to="/shop" transition="portal" className="flex items-center gap-2.5 group">
           <motion.div whileHover={{ rotate: 8, scale: 1.06 }}>
