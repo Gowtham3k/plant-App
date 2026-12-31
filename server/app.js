@@ -152,7 +152,7 @@ app.get('/delete-account', (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Delete Account - GreenBuddy Store</title>
+  <title>Delete Account - GreenNest (MCA RVSCAS)</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f6f9f4; color: #1e293b; margin: 0; padding: 32px 16px; line-height: 1.6; }
     .card { max-width: 720px; margin: 0 auto; background: #ffffff; border: 1px solid #d1fae5; border-radius: 20px; padding: 32px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
@@ -169,17 +169,17 @@ app.get('/delete-account', (_req, res) => {
 <body>
   <main class="card">
     <span class="badge">Account &amp; Data Deletion</span>
-    <h1>Delete Your GreenBuddy Account</h1>
-    <p class="meta">App: GreenBuddy Botanical Store (com.greenbuddy.store)</p>
-    <p>You can permanently delete your GreenBuddy account and associated personal data directly inside the app or by contacting our support team.</p>
+    <h1>Delete Your GreenNest Account</h1>
+    <p class="meta">App: <strong>GreenNest</strong> (com.greenbuddy.store) &bull; Developer: <strong>MCA RVSCAS</strong></p>
+    <p>You can permanently delete your <strong>GreenNest</strong> (GreenBuddy Store) account and associated personal data directly inside the app or by contacting <strong>MCA RVSCAS</strong> support.</p>
 
     <section class="section">
       <h2>How to Request Account Deletion</h2>
       <ol>
-        <li>Open the <strong>GreenBuddy</strong> app and sign in to your account.</li>
+        <li>Open the <strong>GreenNest</strong> app and sign in to your account.</li>
         <li>Go to the <strong>Account</strong> page and open the <strong>Delete Account</strong> tab.</li>
         <li>Enter your current password to confirm and tap <strong>Delete Account</strong>.</li>
-        <li>Alternatively, email <a href="mailto:support@greenbuddystore.com">support@greenbuddystore.com</a> from your registered email address with the subject <strong>Account Deletion Request</strong>.</li>
+        <li>Alternatively, email <a href="mailto:gowthamsiva153@gmail.com">gowthamsiva153@gmail.com</a> from your registered email address with the subject <strong>GreenNest Account Deletion Request</strong>.</li>
       </ol>
     </section>
 
