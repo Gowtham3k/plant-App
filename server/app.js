@@ -93,7 +93,7 @@ app.get('/privacy-policy', (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privacy Policy - GreenBuddy Store</title>
+  <title>Privacy Policy - GreenNest (MCA RVSCAS)</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f6f9f4; color: #1e293b; margin: 0; padding: 32px 16px; line-height: 1.6; }
     .card { max-width: 780px; margin: 0 auto; background: #ffffff; border: 1px solid #d1fae5; border-radius: 20px; padding: 32px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
@@ -108,13 +108,13 @@ app.get('/privacy-policy', (_req, res) => {
 <body>
   <main class="card">
     <span class="badge">Privacy &amp; Data Transparency</span>
-    <h1>Privacy Policy</h1>
-    <p class="meta">Last updated: December 2026 &bull; Applies to GreenBuddy Web &amp; Android App (com.greenbuddy.store)</p>
-    <p>GreenBuddy (&ldquo;Bring Nature Home.&rdquo;) respects your privacy. This policy explains clearly what personal data we collect, how we safeguard it, and how you control your account.</p>
+    <h1>Privacy Policy &mdash; GreenNest</h1>
+    <p class="meta">Last updated: December 2026 &bull; App: <strong>GreenNest</strong> (com.greenbuddy.store) &bull; Developer: <strong>MCA RVSCAS</strong></p>
+    <p><strong>GreenNest</strong>, developed by <strong>MCA RVSCAS</strong> (&ldquo;Bring Nature Home.&rdquo;), respects your privacy. This policy explains clearly what personal data we collect, how we safeguard it, and how you control your account.</p>
 
     <section class="section">
       <h2>1. Information We Collect</h2>
-      <p>When you register or place a plant order on GreenBuddy, we collect only what is required to deliver and manage your order: your full name, email address, phone number, shipping addresses, wishlist selections, cart items, and order history.</p>
+      <p>When you register or place a plant order on <strong>GreenNest</strong>, we collect only what is required to deliver and manage your order: your full name, email address, phone number, shipping addresses, wishlist selections, cart items, and order history.</p>
     </section>
 
     <section class="section">
@@ -124,22 +124,22 @@ app.get('/privacy-policy', (_req, res) => {
 
     <section class="section">
       <h2>3. Third-Party Infrastructure &amp; Payments</h2>
-      <p>Our backend API runs securely via HTTPS, botanical imagery is hosted cleanly via Cloudinary/CDN, and online payments verify gateway confirmations before marking orders confirmed. GreenBuddy never sells or rents customer data to advertisers.</p>
+      <p>Our backend API runs securely via HTTPS, botanical imagery is hosted cleanly via Cloudinary/CDN, and online payments verify gateway confirmations before marking orders confirmed. <strong>GreenNest</strong> and <strong>MCA RVSCAS</strong> never sell or rent customer data to advertisers.</p>
     </section>
 
     <section class="section">
       <h2>4. Android App Permissions</h2>
-      <p>The GreenBuddy Android app requests only standard network access (INTERNET) to load plant catalogs, authenticate your account, and track deliveries. It does not read contacts, SMS messages, call logs, or background GPS location.</p>
+      <p>The <strong>GreenNest</strong> Android app (<code>com.greenbuddy.store</code>) requests only standard network access (INTERNET) to load plant catalogs, authenticate your account, and track deliveries. It does not read contacts, SMS messages, call logs, or background GPS location.</p>
     </section>
 
     <section class="section">
       <h2>5. Your Control &amp; Account Deletion</h2>
-      <p>You may update your profile or delivery addresses anytime inside your Sanctuary Account page, or permanently delete your account and personal records using the Delete Account tab after confirming your password.</p>
+      <p>You may update your profile or delivery addresses anytime inside your Account page, or permanently delete your <strong>GreenNest</strong> account and personal records using the Delete Account tab or via <a href="https://plant-app-youo.onrender.com/delete-account">our account deletion page</a>.</p>
     </section>
 
     <section class="section">
       <h2>6. Contact &amp; Policy Updates</h2>
-      <p>If you have questions regarding how GreenBuddy handles privacy or want data removal assistance, reach out through our nursery support page or email support@greenbuddystore.com.</p>
+      <p>If you have questions regarding how <strong>GreenNest</strong> (Developer: <strong>MCA RVSCAS</strong>) handles privacy or want data removal assistance, reach out through our support page or email <a href="mailto:gowthamsiva153@gmail.com">gowthamsiva153@gmail.com</a>.</p>
     </section>
   </main>
 </body>
